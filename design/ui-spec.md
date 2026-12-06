@@ -13,6 +13,7 @@
   - **Brushed Silver (`#A3A3A8` / `#D4D4D8`)**: Inactive icons, metadata, secondary macro bars, and workout tags.
 - **Subtle Open-Source Imagery (`design/prototype/assets/img/`)**:
   - Low-key grayscale/warm-tinted Wikimedia Commons photos blended into dark gradient masks inside hero/section banners (never loud stock clutter):
+    - App Launcher Icon: `app-icon.jpg` (`wordmark-2` symmetrical spear font on dark obsidian slate; use for Milestone 2 Android `mipmap-*` / adaptive icon)
     - Home Focus Hero: Custom single-arm dumbbell row (`home-hero.jpg`)
     - Splash Backgrounds & Wordmarks: `splash-bg-1.jpg` (Eclipse Halo), `splash-bg-2.jpg` (Summit Gada), `wordmark-1.png` (Slash), `wordmark-2.png` (Spear) — 4 A/B test permutations (`S1–S4`)
     - Workouts Header / Cards: Olympic barbell (`f19387212`) & cast-iron kettlebell (`f590288`)
