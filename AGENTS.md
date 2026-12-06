@@ -27,3 +27,9 @@
 - Summarise changed files and decisions.
 - Highlight assumptions and known limitations.
 - Wait for approval at major project gates.
+
+## Git & Commits
+- Use short, SemVer-aligned Conventional Commit messages (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`) without referencing milestone numbers.
+- Commit frequently in small logical batches (at least 7–8 atomic commits per milestone).
+- Give every user-requested improvement or tweak its own dedicated commit.
+- Never run `git push`; only commit locally so the user can push after full milestone validation.
