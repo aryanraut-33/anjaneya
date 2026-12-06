@@ -1,5 +1,7 @@
 import 'dart:convert';
-import 'package:flutter/services.dart';
+
+import 'package:flutter_gemma/flutter_gemma.dart';
+import 'package:flutter_gemma_litertlm/flutter_gemma_litertlm.dart';
 
 import 'benchmark_models.dart';
 import 'gemma_prompt_builder.dart';
@@ -14,41 +16,66 @@ abstract class LocalLlmBackend {
   Future<void> dispose();
 }
 
-/// Platform channel bridge to native Android LiteRT-LM runtime (Gemma 4 E2B).
-class AndroidLiteRtBackend implements LocalLlmBackend {
-  static const MethodChannel _channel = MethodChannel('dev.anjaneya/litertlm');
-
-  bool _ready = false;
-
-  @override
-  String get label => 'Gemma 4 E2B (LiteRT-LM Native)';
+/// Live on-device Gemma 4 E2B backend backed by flutter_gemma + LiteRtLmEngine.
+class FlutterGemmaLitertlmBackend implements LocalLlmBackend {
+  InferenceModel? _model;
+  static bool _engineInitialized = false;
 
   @override
-  bool get isReady => _ready;
+  String get label => 'Gemma 4 E2B (LiteRT-LM On-Device)';
+
+  @override
+  bool get isReady => _model != null;
 
   @override
   Future<void> initialize({required String modelPath}) async {
-    await _channel.invokeMethod<void>('initialize', {'modelPath': modelPath});
-    _ready = true;
+    if (!_engineInitialized) {
+      await FlutterGemma.initialize(
+        inferenceEngines: const [LiteRtLmEngine()],
+      );
+      _engineInitialized = true;
+    }
+
+    await FlutterGemma.installModel(
+      modelType: ModelType.gemma4,
+      fileType: ModelFileType.litertlm,
+    ).fromFile(modelPath).install();
+
+    _model = await FlutterGemma.getActiveModel(
+      maxTokens: 2048,
+      preferredBackend: PreferredBackend.gpu,
+    );
   }
 
   @override
   Future<String> generateRaw(String prompt) async {
-    final result = await _channel.invokeMethod<String>('generate', {
-      'prompt': prompt,
-      'temperature': 0.1,
-      'topK': 1,
-    });
-    if (result == null || result.trim().isEmpty) {
-      throw const LlmParseException('Empty response from LiteRT-LM runtime');
+    final model = _model;
+    if (model == null) {
+      throw const LlmParseException('Model is not initialized');
     }
-    return result;
+
+    final session = await model.createSession(
+      temperature: 0.1,
+      topK: 1,
+      enableThinking: false,
+      maxOutputTokens: 256,
+    );
+    try {
+      await session.addQueryChunk(Message.text(text: prompt, isUser: true));
+      final response = await session.getResponse();
+      if (response.trim().isEmpty) {
+        throw const LlmParseException('Empty response from Gemma 4 E2B');
+      }
+      return response;
+    } finally {
+      await session.close();
+    }
   }
 
   @override
   Future<void> dispose() async {
-    _ready = false;
-    await _channel.invokeMethod<void>('dispose');
+    await _model?.close();
+    _model = null;
   }
 }
 
@@ -261,9 +288,14 @@ class GemmaExtractionService {
     }
   }
 
-  Future<List<BenchmarkPhraseResult>> runCorpusBenchmark(BenchmarkCorpus corpus) async {
+  Future<List<BenchmarkPhraseResult>> runCorpusBenchmark(
+    BenchmarkCorpus corpus, {
+    void Function(int done, int total, BenchmarkPhraseResult latest)? onProgress,
+  }) async {
     final results = <BenchmarkPhraseResult>[];
-    for (final phrase in corpus.phrases) {
+    final total = corpus.phrases.length;
+    for (var i = 0; i < total; i++) {
+      final phrase = corpus.phrases[i];
       final sw = Stopwatch()..start();
       final outcome = await extractSingle(
         rawSttText: phrase.simulatedStt,
@@ -271,17 +303,17 @@ class GemmaExtractionService {
       );
       sw.stop();
       final fail = CorpusEvaluator.evaluate(phrase, outcome.entry);
-      results.add(
-        BenchmarkPhraseResult(
-          phrase: phrase,
-          latencyMs: sw.elapsedMilliseconds,
-          passed: fail == null,
-          retried: outcome.retried,
-          rawOutput: outcome.rawOutput,
-          parsed: outcome.entry,
-          failureReason: fail,
-        ),
+      final item = BenchmarkPhraseResult(
+        phrase: phrase,
+        latencyMs: sw.elapsedMilliseconds,
+        passed: fail == null,
+        retried: outcome.retried,
+        rawOutput: outcome.rawOutput,
+        parsed: outcome.entry,
+        failureReason: fail,
       );
+      results.add(item);
+      onProgress?.call(i + 1, total, item);
     }
     return results;
   }

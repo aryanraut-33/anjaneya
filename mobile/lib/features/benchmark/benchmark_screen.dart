@@ -27,8 +27,8 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
   static const Color _goldBg = Color(0xFF231D15);
 
   BenchmarkCorpus? _corpus;
-  String _modelPath = '/data/local/tmp/gemma-4-E2B-it.litertlm';
-  bool _useNativeEngine = false;
+  String _modelPath = '/sdcard/Download/gemma-4-E2B-it.litertlm';
+  bool _useNativeEngine = true;
   bool _running = false;
   int _totalMs = 0;
   List<BenchmarkPhraseResult> _results = const [];
@@ -70,16 +70,30 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
     });
 
     final LocalLlmBackend backend = widget.overrideBackend ??
-        (_useNativeEngine ? AndroidLiteRtBackend() : DryRunCorpusLlmBackend());
+        (_useNativeEngine ? FlutterGemmaLitertlmBackend() : DryRunCorpusLlmBackend());
 
     try {
       if (_useNativeEngine && !File(_modelPath).existsSync()) {
-        throw FileSystemException('Model file not found at path', _modelPath);
+        throw FileSystemException(
+          'Tap PICK .LITERTLM to select gemma-4-E2B-it.litertlm from Downloads',
+          _modelPath,
+        );
       }
+      setState(() => _statusMessage = 'Loading ${backend.label}...');
       await backend.initialize(modelPath: _modelPath);
       final service = GemmaExtractionService(backend: backend);
       final sw = Stopwatch()..start();
-      final outcomes = await service.runCorpusBenchmark(corpus);
+      final outcomes = await service.runCorpusBenchmark(
+        corpus,
+        onProgress: (done, total, latest) {
+          if (!mounted) return;
+          setState(() {
+            _results = [..._results, latest];
+            _totalMs = sw.elapsedMilliseconds;
+            _statusMessage = 'Running $done / $total (${latest.phrase.id}: ${latest.passed ? "PASS" : "FAIL"} in ${latest.latencyMs}ms)...';
+          });
+        },
+      );
       sw.stop();
       final passedCount = outcomes.where((r) => r.passed).length;
       if (!mounted) return;
