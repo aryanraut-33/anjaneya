@@ -28,10 +28,11 @@
 
 ## 3. Android Companion App (`390 × 844` Moto G54 5G)
 
-### Screen 0: Launch Splash Screen (`App Icon Tap` — A/B Variants `S1–S4`)
-- Clean full-bleed monochrome background (`BG1` Eclipse Halo or `BG2` Summit Gada) + subtle gradient vignette + transparent metallic wordmark (`Font 1` Slash or `Font 2` Spear) + thin bottom `#D4AF7A` loader bar (zero center emblem, zero extra tagline text):
+### Screen 0: Launch Splash Screen (`App Icon Tap` — `S2` Selected)
+- **Selected Variant**: **`S2`** (`BG1` Eclipse Halo `splash-bg-1.jpg` + `Font 2` Symmetrical Spear `wordmark-2.png` in lower mist) + dark vignette + thin bottom `#D4AF7A` golden loader bar (zero center emblem, zero extra tagline text).
+- Archived A/B permutations (`S1`–`S4`) remain in Figma node `12:7`:
   - **`S1`**: `BG1` (Eclipse Halo) + `Font 1` (Slash wordmark in lower mist)
-  - **`S2`**: `BG1` (Eclipse Halo) + `Font 2` (Spear wordmark in lower mist)
+  - **`S2` (Selected)**: `BG1` (Eclipse Halo) + `Font 2` (Spear wordmark in lower mist)
   - **`S3`**: `BG2` (Summit Gada) + `Font 1` (Slash wordmark in upper storm sky)
   - **`S4`**: `BG2` (Summit Gada) + `Font 2` (Spear wordmark in upper storm sky)
 
