@@ -19,27 +19,34 @@
         <div>
           <h1>Anjaneya Interactive Prototype</h1>
           <p>
-            Test the 1.3&quot; SH1106 OLED button state machine alongside the
-            Moto G54 5G companion BLE sync &amp; macro flow.
+            Minimalist white-gold-silver dark companion paired with the approved 1.3&quot; SH1106 handheld OLED simulator.
           </p>
         </div>
-        <button
-          id="speedToggleBtn"
-          type="button"
-          class="btn-sturdy btn-sky"
-          aria-pressed="false"
-        >
-          Timer Speed: 1x
-        </button>
+        <div class="toolbar-controls">
+          <button
+            id="dayStateBtn"
+            type="button"
+            class="btn-sturdy btn-gold-outline"
+          >
+            Day State: Today Has Logs
+          </button>
+          <button
+            id="speedToggleBtn"
+            type="button"
+            class="btn-sturdy"
+            aria-pressed="false"
+          >
+            Timer Speed: 1x
+          </button>
+        </div>
       </header>
 
       <div class="workspace-grid">
-        <!-- LEFT: HANDHELD DEVICE SIMULATOR -->
+        <!-- LEFT: HANDHELD DEVICE SIMULATOR (APPROVED v1.0 OLED UNCHANGED) -->
         <section class="panel-card" aria-label="Handheld Device Simulator">
           <h2 class="panel-title">Handheld Edge Device</h2>
           <p class="panel-sub">
-            Raspberry Pi Zero 2 W • INMP441 I2S Mic • SH1106 128×64 OLED •
-            SPDT Power Cutoff
+            Raspberry Pi Zero 2 W • INMP441 I2S Mic • SH1106 128×64 OLED • SPDT Power Cutoff
           </p>
 
           <div class="hardware-chassis">
@@ -47,56 +54,52 @@
               <button
                 id="powerSwitchBtn"
                 type="button"
-                class="btn-sturdy btn-primary"
+                class="btn-sturdy btn-gold"
                 aria-pressed="true"
               >
                 Power Switch: ON
               </button>
-              <span id="bleChip" class="pill pill-emerald">BLE: ADV</span>
+              <span id="bleChip" class="pill pill-gold">BLE: ADV</span>
             </div>
 
-            <!-- 128x64 OLED VIEWPORT -->
             <div id="oledScreen" class="oled-frame" role="status" aria-live="polite">
               <div class="oled-topbar">
-                <span id="oledTopLeft">BLE:ADV Q:0</span>
-                <span id="oledTopRight">00:00</span>
+                <span id="oledTopLeft">BLE:ADV Q:1</span>
+                <span id="oledTopRight">00:14</span>
               </div>
               <div id="oledBody" class="oled-body"></div>
               <div id="oledFooter" class="oled-footer">Hold: Voice Log</div>
             </div>
 
-            <!-- HAPTIC MOTOR TELEMETRY -->
             <div id="hapticStrip" class="haptic-strip">
               <span>HAPTIC MOTOR (GPIO PWM)</span>
               <span id="hapticState">IDLE</span>
             </div>
 
-            <!-- VOICEUTTERANCE FIXTURE -->
             <div class="field-group">
               <label for="phraseSelect">Simulated Spoken Utterance (Hold Button to Record)</label>
               <select id="phraseSelect" class="phrase-select">
                 <option value="incline dumbell press set 1 10 kg 12 reps">
-                  Workout: "Incline dumbbell press, set 1: 10 kg, 12 reps"
+                  Workout: &quot;Incline dumbbell press, set 1: 10 kg, 12 reps&quot;
                 </option>
                 <option value="barbel bench press set 2 60 kg 8 reps">
-                  Workout: "Barbell bench press, set 2: 60 kg, 8 reps"
+                  Workout: &quot;Barbell bench press, set 2: 60 kg, 8 reps&quot;
                 </option>
                 <option value="breakfast my protein shake">
-                  Diet (Staple): "Breakfast: my protein shake"
+                  Diet (Staple): &quot;Breakfast: my protein shake&quot;
                 </option>
                 <option value="lunch 200 gram cooked turdal 150 gram rice 2 chapati">
-                  Diet: "Lunch: 200gm cooked turdal, 150gm rice, 2 chapati"
+                  Diet: &quot;Lunch: 200gm cooked turdal, 150gm rice, 2 chapati&quot;
                 </option>
                 <option value="dinner 2 whole egg omelet 3 boiled egg whites">
-                  Diet (Staples): "Dinner: 2 whole egg omelette, 3 boiled egg whites"
+                  Diet (Staples): &quot;Dinner: 2 whole egg omelette, 3 boiled egg whites&quot;
                 </option>
                 <option value="snacks 100 gram panir burji and 1 black coffee">
-                  Diet (Needs Review test): "Snacks: 100gm paneer bhurji &amp; 1 black coffee"
+                  Diet (Needs Review): &quot;Snacks: 100gm paneer bhurji &amp; 1 black coffee&quot;
                 </option>
               </select>
             </div>
 
-            <!-- PHYSICAL TACTILE BUTTON ACTIONS -->
             <div class="ptt-bar">
               <button id="pttHoldBtn" type="button" class="btn-sturdy btn-ptt">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -105,17 +108,16 @@
                 </svg>
                 Press &amp; Hold to Talk
               </button>
-              <span class="pill pill-sky">1 Button</span>
+              <span class="pill pill-silver">1 Button</span>
             </div>
 
             <div class="gesture-row" role="group" aria-label="Button Click Gestures">
               <button id="click1xBtn" type="button" class="btn-sturdy">1x Wake / Stop</button>
-              <button id="click2xBtn" type="button" class="btn-sturdy btn-sky">2x 75s Set</button>
-              <button id="click3xBtn" type="button" class="btn-sturdy btn-sky">3x 100s Ex</button>
-              <button id="quickLogBtn" type="button" class="btn-sturdy btn-amber">Quick PTT</button>
+              <button id="click2xBtn" type="button" class="btn-sturdy">2x 75s Set</button>
+              <button id="click3xBtn" type="button" class="btn-sturdy">3x 100s Ex</button>
+              <button id="quickLogBtn" type="button" class="btn-sturdy btn-gold-outline">Quick PTT</button>
             </div>
 
-            <!-- FLASH SQLITE QUEUE -->
             <div class="field-group">
               <label>Handheld Non-Volatile SQLite Queue (/data/logs.db)</label>
               <div id="flashQueueList" class="flash-log-list"></div>
@@ -124,47 +126,73 @@
         </section>
 
         <!-- RIGHT: ANDROID COMPANION SIMULATOR -->
-        <aside class="phone-frame" aria-label="Android Companion App">
-          <div class="phone-statusbar">
-            <span>17:15</span>
-            <span id="phoneLinkBadge">BLE • READY</span>
+        <div class="phone-column">
+          <!-- App Icon Launch Trigger + Footer Navbar Style Picker -->
+          <div class="launcher-strip">
+            <button id="launchSplashBtn" type="button" class="app-icon-btn" title="Click app icon to preview launch splash screen">
+              <span class="app-icon-tile" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 48 48" fill="none">
+                  <path d="M24 8 10 40h6l3-7h10l3 7h6L24 8Zm0 10 3.2 9h-6.4L24 18Z" fill="#F5F4F0" />
+                  <rect x="8" y="22" width="32" height="3.5" rx="1.75" fill="#D4AF7A" />
+                </svg>
+              </span>
+              <span>
+                <strong style="display:block;font-size:13px;">Anjaneya App Icon</strong>
+                <span style="font-size:11px;color:var(--text-secondary);">Tap to launch Splash Screen</span>
+              </span>
+            </button>
+            <span class="pill pill-gold">390×844</span>
           </div>
 
-          <div id="phoneViewport" class="phone-scroll"></div>
-
-          <nav class="phone-nav" aria-label="Companion Navigation">
-            <button type="button" class="nav-btn active" data-tab="sync">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m0 0 4-4m-4 4 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <span>Sync</span>
-            </button>
-            <button type="button" class="nav-btn" data-tab="workouts">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-              </svg>
-              <span>Workouts</span>
-            </button>
-            <button type="button" class="nav-btn" data-tab="meals">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M12 3v18M5 8c0 3 2 5 7 5M19 8c0 3-2 5-7 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-              </svg>
-              <span>Meals</span>
-            </button>
-            <button type="button" class="nav-btn" data-tab="staples">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-              </svg>
-              <span>Staples</span>
-            </button>
-          </nav>
-
-          <!-- INLINE EDIT MODAL SHEET -->
-          <div id="editSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-            <div id="editSheetPanel" class="sheet-panel"></div>
+          <div class="navbar-picker" role="group" aria-label="Choose Footer Navbar Style">
+            <button type="button" class="nav-pick-btn active" data-nav="A">Nav A · Pill</button>
+            <button type="button" class="nav-pick-btn" data-nav="B">Nav B · Notch</button>
+            <button type="button" class="nav-pick-btn" data-nav="C">Nav C · Wings</button>
+            <button type="button" class="nav-pick-btn" data-nav="D">Nav D · Wide</button>
           </div>
-        </aside>
+
+          <aside class="phone-frame" aria-label="Android Companion App">
+            <div class="phone-statusbar">
+              <span>17:35</span>
+              <span id="phoneLinkBadge">BLE • READY</span>
+            </div>
+
+            <div id="phoneViewport" class="phone-scroll"></div>
+
+            <!-- Dynamic Footer Navbar Host (Options A, B, C, D) -->
+            <footer id="footerHost" class="footer-host" aria-label="Companion Navigation"></footer>
+
+            <!-- LAUNCH SPLASH SCREEN OVERLAY -->
+            <div id="splashOverlay" class="splash-overlay hidden" role="dialog" aria-label="Anjaneya Launch Splash Screen">
+              <span class="pill pill-silver">LOCAL • PRIVATE • ZERO CLOUD</span>
+              <div class="splash-brand">
+                <div class="splash-crest">
+                  <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                    <path d="M24 8 10 40h6l3-7h10l3 7h6L24 8Zm0 10 3.2 9h-6.4L24 18Z" fill="#F5F4F0" />
+                    <rect x="8" y="22" width="32" height="3" rx="1.5" fill="#D4AF7A" />
+                  </svg>
+                </div>
+                <div class="splash-wordmark">ANJANEYA</div>
+                <div class="splash-tag">OFFLINE IRON &amp; FUEL</div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+                <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+                <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-secondary);">Warming Gemma 4 E2B...</span>
+              </div>
+            </div>
+
+            <!-- INLINE EDIT MODAL SHEET -->
+            <div id="editSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+              <div id="editSheetPanel" class="sheet-panel"></div>
+            </div>
+          </aside>
+        </div>
       </div>
+
+      <footer class="credits-line">
+        <span>Photographs via Wikimedia Commons (CC BY / CC BY-SA stand-in equipment &amp; meal photography: Kiet Le, Tomáš Pilík, Detlef Romeike, Ella Olsson, Neha Sonal).</span>
+        <span>Zero cloud APIs • Local Moto G54 5G + Pi Zero 2 W</span>
+      </footer>
     </main>
 
     <script src="./app.js"></script>

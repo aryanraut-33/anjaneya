@@ -3,7 +3,7 @@
 
   const state = {
     powerOn: true,
-    oledState: 'READY', // OFF | BOOT | READY | RECORDING | TRANSCRIPT | TIMER_SET_75 | TIMER_EX_100 | TIMER_ALARM
+    oledState: 'READY',
     oledAsleep: false,
     sessionSec: 14,
     recMs: 0,
@@ -24,11 +24,23 @@
         raw_text: 'breakfast my protein shake',
       },
     ],
-    activeTab: 'sync', // sync | workouts | meals | staples | settings
+    activeTab: 'home', // home | workouts | meals | staples | settings
+    navVariant: 'A', // A | B | C | D
+    todayHasLogs: true,
     syncing: false,
     lastSyncLabel: 'Last sync 2h ago',
     fakeBleEnabled: true,
     modelLoaded: true,
+    previousDaySummary: {
+      dateLabel: 'YESTERDAY • DEC 5',
+      focus: 'PULL & HYPERTROPHY',
+      setsCount: 16,
+      volumeKg: 5420,
+      kcal: 2180,
+      proteinG: 142,
+      carbsG: 235,
+      fatG: 68,
+    },
     staples: [
       {
         id: 'st-1',
@@ -117,18 +129,6 @@
       },
     ],
     needsReview: [],
-    recentFeed: [
-      {
-        kind: 'WORKOUT',
-        title: 'Incline Dumbbell Press',
-        sub: 'Set 1 • 10.0 kg × 12 reps',
-      },
-      {
-        kind: 'DIET',
-        title: 'Breakfast • My Protein Shake',
-        sub: '759 kcal • 55.3g P • 60.2g C • 34.4g F',
-      },
-    ],
   };
 
   let idleSleepTimeout = null;
@@ -136,10 +136,14 @@
   let hapticTimeout = null;
   let recInterval = null;
   let mainTimerInterval = null;
+  let splashTimeout = null;
 
   const el = {
     powerSwitchBtn: document.getElementById('powerSwitchBtn'),
     speedToggleBtn: document.getElementById('speedToggleBtn'),
+    dayStateBtn: document.getElementById('dayStateBtn'),
+    launchSplashBtn: document.getElementById('launchSplashBtn'),
+    splashOverlay: document.getElementById('splashOverlay'),
     bleChip: document.getElementById('bleChip'),
     oledScreen: document.getElementById('oledScreen'),
     oledTopLeft: document.getElementById('oledTopLeft'),
@@ -157,9 +161,18 @@
     flashQueueList: document.getElementById('flashQueueList'),
     phoneViewport: document.getElementById('phoneViewport'),
     phoneLinkBadge: document.getElementById('phoneLinkBadge'),
-    navBtns: Array.from(document.querySelectorAll('.nav-btn')),
+    footerHost: document.getElementById('footerHost'),
+    navPickBtns: Array.from(document.querySelectorAll('.nav-pick-btn')),
     editSheet: document.getElementById('editSheet'),
     editSheetPanel: document.getElementById('editSheetPanel'),
+  };
+
+  const ICONS = {
+    home: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+    workouts: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    meals: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18M5 8c0 3 2 5 7 5M19 8c0 3-2 5-7 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    staples: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    sync: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m0 0 4-4m-4 4 4 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
 
   function fmtMmSs(totalSec) {
@@ -177,6 +190,16 @@
     if (className) n.className = className;
     if (text !== undefined) n.textContent = text;
     return n;
+  }
+
+  function triggerSplash() {
+    clearTimeout(splashTimeout);
+    el.splashOverlay.classList.remove('hidden');
+    splashTimeout = setTimeout(() => {
+      el.splashOverlay.classList.add('hidden');
+      state.activeTab = 'home';
+      renderPhone();
+    }, 1250);
   }
 
   function triggerHaptic(msg, durationMs = 450) {
@@ -315,10 +338,10 @@
   function renderHandheld() {
     const on = state.powerOn;
     el.powerSwitchBtn.textContent = on ? 'Power Switch: ON' : 'Power Switch: OFF';
-    el.powerSwitchBtn.className = on ? 'btn-sturdy btn-primary' : 'btn-sturdy';
+    el.powerSwitchBtn.className = on ? 'btn-sturdy btn-gold' : 'btn-sturdy';
     el.powerSwitchBtn.setAttribute('aria-pressed', String(on));
     el.bleChip.textContent = on ? 'BLE: ADV' : 'BLE: OFF';
-    el.bleChip.className = on ? 'pill pill-emerald' : 'pill pill-amber';
+    el.bleChip.className = on ? 'pill pill-gold' : 'pill pill-warn';
     el.phoneLinkBadge.textContent = on ? 'BLE • READY' : 'BLE • HANDHELD OFF';
 
     el.oledScreen.classList.toggle('oled-off', !on || state.oledAsleep);
@@ -383,7 +406,6 @@
       el.oledFooter.textContent = `1x CLICK TO SILENCE (${state.alarmLeft}s)`;
     }
 
-    // Flash queue rows
     clearNode(el.flashQueueList);
     if (state.flashQueue.length === 0) {
       const empty = makeEl('div', 'flash-log-row');
@@ -425,11 +447,6 @@
         c: 4.5,
         f: 21.5,
       });
-      state.recentFeed.unshift({
-        kind: 'REVIEW',
-        title: `Raw: "${rawEntry.raw_text.slice(0, 26)}..."`,
-        sub: 'Gemma retry needed — tap to review',
-      });
       return;
     }
 
@@ -437,14 +454,9 @@
       state.workouts.push({
         id: `w-${Date.now()}`,
         exercise: 'Incline Dumbbell Press',
-        setNumber: 1,
+        setNumber: state.workouts.filter((w) => w.exercise === 'Incline Dumbbell Press').length + 1,
         weightKg: 10.0,
         reps: 12,
-      });
-      state.recentFeed.unshift({
-        kind: 'WORKOUT',
-        title: 'Incline Dumbbell Press',
-        sub: 'Set 1 • 10.0 kg × 12 reps',
       });
       return;
     }
@@ -457,15 +469,9 @@
         weightKg: 60.0,
         reps: 8,
       });
-      state.recentFeed.unshift({
-        kind: 'WORKOUT',
-        title: 'Barbell Bench Press',
-        sub: 'Set 2 • 60.0 kg × 8 reps',
-      });
       return;
     }
 
-    // Check Personal Staples first
     const shakeStaple = state.staples.find((s) => raw.includes(s.trigger.toLowerCase()));
     if (raw.includes('my protein shake') && shakeStaple) {
       state.meals.push({
@@ -477,11 +483,6 @@
         p: shakeStaple.p,
         c: shakeStaple.c,
         f: shakeStaple.f,
-      });
-      state.recentFeed.unshift({
-        kind: 'DIET',
-        title: 'Breakfast • My Protein Shake',
-        sub: `${shakeStaple.kcal} kcal • ${shakeStaple.p}g P`,
       });
       return;
     }
@@ -497,11 +498,6 @@
         { id: `m-${Date.now()}-2`, slot: 'lunch', name: 'Cooked White Rice', qty: '150 g', kcal: 195, p: 4.1, c: 42.3, f: 0.5 },
         { id: `m-${Date.now()}-3`, slot: 'lunch', name: 'Home Chapati (Staple)', qty: '2 pcs', kcal: ck, p: cp, c: cc, f: cf }
       );
-      state.recentFeed.unshift({
-        kind: 'DIET',
-        title: 'Lunch • Toor Dal, Rice, 2 Chapati',
-        sub: `${Math.round(232 + 195 + ck)} kcal • ${(14.2 + 4.1 + cp).toFixed(1)}g P`,
-      });
       return;
     }
 
@@ -510,11 +506,6 @@
         { id: `m-${Date.now()}-e1`, slot: 'dinner', name: 'Whole Egg Omelette', qty: '2 eggs', kcal: 144, p: 12.6, c: 0.8, f: 10.0 },
         { id: `m-${Date.now()}-e2`, slot: 'dinner', name: 'Boiled Egg Whites', qty: '3 whites', kcal: 51, p: 10.8, c: 0.6, f: 0.3 }
       );
-      state.recentFeed.unshift({
-        kind: 'DIET',
-        title: 'Dinner • Egg Omelette & Egg Whites',
-        sub: '195 kcal • 23.4g P',
-      });
       return;
     }
 
@@ -538,19 +529,97 @@
       return;
     }
     state.syncing = true;
-    renderPhone();
+    renderFooter();
 
     setTimeout(() => {
       const batch = state.flashQueue.splice(0, state.flashQueue.length);
       for (const entry of batch) {
         parseSimulatedGemma(entry);
       }
+      state.todayHasLogs = true;
+      el.dayStateBtn.textContent = 'Day State: Today Has Logs';
       state.syncing = false;
       state.lastSyncLabel = `Synced ${batch.length} log(s) just now`;
       state.lastSnippet = 'Synced! Q: 0';
       renderHandheld();
       renderPhone();
     }, 650);
+  }
+
+  function makeTabBtn(tabId, label, iconSvg) {
+    const btn = makeEl('button', `nav-item-btn ${state.activeTab === tabId ? 'active' : ''}`);
+    btn.type = 'button';
+    btn.innerHTML = iconSvg;
+    btn.appendChild(makeEl('span', '', label));
+    btn.onclick = () => {
+      state.activeTab = tabId;
+      renderPhone();
+    };
+    return btn;
+  }
+
+  function makeSyncCenterBtn(wide = false) {
+    const btn = makeEl('button', 'sync-center-btn');
+    btn.type = 'button';
+    btn.disabled = state.syncing || !state.powerOn;
+    btn.title = state.powerOn ? `Sync Now (${state.flashQueue.length} queued)` : 'Turn Handheld Power Switch ON to sync';
+    btn.innerHTML = ICONS.sync;
+    const lbl = state.syncing ? '...' : wide ? 'SYNC' : state.flashQueue.length > 0 ? `SYNC (${state.flashQueue.length})` : 'SYNC';
+    btn.appendChild(makeEl('span', '', lbl));
+    btn.onclick = runSyncNow;
+    return btn;
+  }
+
+  function renderFooter() {
+    clearNode(el.footerHost);
+    el.navPickBtns.forEach((b) => b.classList.toggle('active', b.dataset.nav === state.navVariant));
+
+    if (state.navVariant === 'A') {
+      const wrap = makeEl('div', 'nav-opt-a');
+      const cap = makeEl('div', 'capsule');
+      cap.appendChild(makeTabBtn('home', 'Home', ICONS.home));
+      cap.appendChild(makeTabBtn('workouts', 'Workouts', ICONS.workouts));
+      cap.appendChild(makeSyncCenterBtn(false));
+      cap.appendChild(makeTabBtn('meals', 'Meals', ICONS.meals));
+      cap.appendChild(makeTabBtn('staples', 'Staples', ICONS.staples));
+      wrap.appendChild(cap);
+      el.footerHost.appendChild(wrap);
+    } else if (state.navVariant === 'B') {
+      const wrap = makeEl('div', 'nav-opt-b');
+      const dock = makeEl('div', 'dock');
+      dock.appendChild(makeTabBtn('home', 'Home', ICONS.home));
+      dock.appendChild(makeTabBtn('workouts', 'Workouts', ICONS.workouts));
+      dock.appendChild(makeEl('div', ''));
+      dock.appendChild(makeTabBtn('meals', 'Meals', ICONS.meals));
+      dock.appendChild(makeTabBtn('staples', 'Staples', ICONS.staples));
+      const cradle = makeEl('div', 'medallion-cradle');
+      cradle.appendChild(makeSyncCenterBtn(false));
+      wrap.appendChild(dock);
+      wrap.appendChild(cradle);
+      el.footerHost.appendChild(wrap);
+    } else if (state.navVariant === 'C') {
+      const wrap = makeEl('div', 'nav-opt-c');
+      const wingL = makeEl('div', 'wing');
+      wingL.appendChild(makeTabBtn('home', 'Home', ICONS.home));
+      wingL.appendChild(makeTabBtn('workouts', 'Workouts', ICONS.workouts));
+      const wingR = makeEl('div', 'wing');
+      wingR.appendChild(makeTabBtn('meals', 'Meals', ICONS.meals));
+      wingR.appendChild(makeTabBtn('staples', 'Staples', ICONS.staples));
+      wrap.appendChild(wingL);
+      wrap.appendChild(wingR);
+      wrap.insertBefore(makeSyncCenterBtn(false), wingR);
+      el.footerHost.appendChild(wrap);
+    } else {
+      const wrap = makeEl('div', 'nav-opt-d');
+      const dock = makeEl('div', 'dock');
+      dock.appendChild(makeTabBtn('home', 'Home', ICONS.home));
+      dock.appendChild(makeTabBtn('workouts', 'Workouts', ICONS.workouts));
+      dock.appendChild(makeSyncCenterBtn(true));
+      dock.appendChild(makeTabBtn('meals', 'Meals', ICONS.meals));
+      dock.appendChild(makeTabBtn('staples', 'Staples', ICONS.staples));
+      wrap.appendChild(dock);
+      el.footerHost.appendChild(wrap);
+    }
   }
 
   function openSheet(renderFn) {
@@ -600,7 +669,7 @@
       const cancel = makeEl('button', 'btn-sturdy', 'Cancel');
       cancel.type = 'button';
       cancel.onclick = closeSheet;
-      const save = makeEl('button', 'btn-sturdy btn-primary', 'Save');
+      const save = makeEl('button', 'btn-sturdy btn-chalk', 'Save');
       save.type = 'button';
       save.onclick = () => {
         workout.exercise = exInput.value.trim() || workout.exercise;
@@ -670,7 +739,7 @@
       const cancel = makeEl('button', 'btn-sturdy', 'Cancel');
       cancel.type = 'button';
       cancel.onclick = closeSheet;
-      const save = makeEl('button', 'btn-sturdy btn-primary', 'Save');
+      const save = makeEl('button', 'btn-sturdy btn-chalk', 'Save');
       save.type = 'button';
       save.onclick = () => {
         const vals = Object.fromEntries(fields.map(([k, inp]) => [k, Number(inp.value) || 0]));
@@ -683,6 +752,7 @@
             ...vals,
           });
           state.needsReview = state.needsReview.filter((r) => r.id !== item.id);
+          state.todayHasLogs = true;
         } else {
           item.name = nameInput.value.trim() || item.name;
           item.slot = slotSelect.value;
@@ -724,7 +794,7 @@
       const cancel = makeEl('button', 'btn-sturdy', 'Cancel');
       cancel.type = 'button';
       cancel.onclick = closeSheet;
-      const save = makeEl('button', 'btn-sturdy btn-primary', 'Save Staple');
+      const save = makeEl('button', 'btn-sturdy btn-chalk', 'Save Staple');
       save.type = 'button';
       save.onclick = () => {
         const t = trigInput.value.trim();
@@ -747,53 +817,88 @@
   }
 
   function renderPhone() {
-    el.navBtns.forEach((b) => {
-      b.classList.toggle('active', b.dataset.tab === state.activeTab);
-    });
+    renderFooter();
     clearNode(el.phoneViewport);
 
-    const totals = calcTotals();
+    const hasToday = state.todayHasLogs && (state.workouts.length > 0 || state.meals.length > 0);
+    const todayTotals = calcTotals();
+    const todayVol = state.workouts.reduce((sum, w) => sum + w.weightKg * w.reps, 0);
 
-    if (state.activeTab === 'sync') {
+    const displayStats = hasToday
+      ? {
+          isPrevFallback: false,
+          eyebrow: 'SUNDAY, DEC 6',
+          heroLabel: "TODAY'S PROGRESS",
+          heroTitle: 'UPPER PUSH DAY',
+          heroSub: `${state.workouts.length} sets • ${Math.round(todayTotals.kcal)} kcal • ${todayTotals.p.toFixed(0)}g P`,
+          volumeKg: Math.round(todayVol),
+          sets: state.workouts.length,
+          kcal: Math.round(todayTotals.kcal),
+          proteinG: todayTotals.p,
+        }
+      : {
+          isPrevFallback: true,
+          eyebrow: 'SUNDAY, DEC 6 • NO LOGS TODAY',
+          heroLabel: "YESTERDAY'S PROGRESS (DEC 5)",
+          heroTitle: state.previousDaySummary.focus,
+          heroSub: `${state.previousDaySummary.setsCount} sets • ${state.previousDaySummary.kcal} kcal • ${state.previousDaySummary.proteinG}g P`,
+          volumeKg: state.previousDaySummary.volumeKg,
+          sets: state.previousDaySummary.setsCount,
+          kcal: state.previousDaySummary.kcal,
+          proteinG: state.previousDaySummary.proteinG,
+        };
+
+    if (state.activeTab === 'home') {
       const hdr = makeEl('div', 'phone-header');
-      hdr.appendChild(makeEl('h2', '', 'ANJANEYA'));
-      const gearBtn = makeEl('button', 'icon-btn', '');
-      gearBtn.type = 'button';
-      gearBtn.setAttribute('aria-label', 'Device and Model Settings');
-      gearBtn.innerHTML =
-        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="#94A3B8" stroke-width="2"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/></svg>';
-      gearBtn.onclick = () => {
+      const leftH = makeEl('div');
+      leftH.appendChild(makeEl('div', `eyebrow-date ${displayStats.isPrevFallback ? 'gold' : ''}`, displayStats.eyebrow));
+      leftH.appendChild(makeEl('h2', '', 'ANJANEYA'));
+      hdr.appendChild(leftH);
+
+      const setupPill = makeEl('button', 'pill pill-silver', 'MODEL • BLE');
+      setupPill.type = 'button';
+      setupPill.onclick = () => {
         state.activeTab = 'settings';
         renderPhone();
       };
-      hdr.appendChild(gearBtn);
+      hdr.appendChild(setupPill);
       el.phoneViewport.appendChild(hdr);
 
-      const syncCard = makeEl('div', 'm-card');
-      const topRow = makeEl('div', 'm-row-between');
-      const leftInfo = makeEl('div');
-      leftInfo.appendChild(makeEl('div', '', 'Anjaneya-Fit Handheld'));
-      leftInfo.appendChild(
-        makeEl('div', 'panel-sub', `${state.flashQueue.length} queued • ${state.lastSyncLabel}`)
-      );
-      leftInfo.lastChild.style.marginBottom = '0';
-      topRow.appendChild(leftInfo);
-      topRow.appendChild(
-        makeEl('span', `pill ${state.powerOn ? 'pill-emerald' : 'pill-amber'}`, state.powerOn ? 'BLE READY' : 'OFFLINE')
-      );
-      syncCard.appendChild(topRow);
+      // Hero Focus Card with monochrome gym image
+      const hero = makeEl('div', 'hero-focus-card');
+      const img = document.createElement('img');
+      img.className = 'hero-bg-img';
+      img.src = 'assets/img/photo-f104918371-500.jpg';
+      img.alt = 'Strength athlete pressing dumbbell overhead';
+      hero.appendChild(img);
+      hero.appendChild(makeEl('div', 'hero-bg-scrim'));
 
-      const syncBtn = makeEl(
+      const hc = makeEl('div', 'hero-content');
+      hc.appendChild(makeEl('span', 'pill pill-gold', displayStats.heroLabel));
+      hc.appendChild(makeEl('h3', 'hero-title', displayStats.heroTitle));
+      const sub = makeEl('div', 'panel-sub tabular', displayStats.heroSub);
+      sub.style.margin = '0';
+      hc.appendChild(sub);
+
+      const heroCta = makeEl(
         'button',
-        'btn-sturdy btn-primary',
-        state.syncing ? 'SYNCING & PARSING (GEMMA)...' : 'SYNC NOW'
+        'btn-sturdy btn-chalk',
+        displayStats.isPrevFallback ? `SYNC ${state.flashQueue.length} LOGS FOR TODAY` : 'VIEW WORKOUTS'
       );
-      syncBtn.type = 'button';
-      syncBtn.style.minHeight = '56px';
-      syncBtn.disabled = state.syncing || !state.powerOn;
-      syncBtn.onclick = runSyncNow;
-      syncCard.appendChild(syncBtn);
-      el.phoneViewport.appendChild(syncCard);
+      heroCta.type = 'button';
+      heroCta.style.minHeight = '42px';
+      heroCta.style.fontSize = '14px';
+      heroCta.onclick = () => {
+        if (displayStats.isPrevFallback) {
+          runSyncNow();
+        } else {
+          state.activeTab = 'workouts';
+          renderPhone();
+        }
+      };
+      hc.appendChild(heroCta);
+      hero.appendChild(hc);
+      el.phoneViewport.appendChild(hero);
 
       if (state.needsReview.length > 0) {
         const warn = makeEl('button', 'm-card m-card-warn');
@@ -801,53 +906,88 @@
         const r = makeEl('div', 'm-row-between');
         r.style.width = '100%';
         r.appendChild(makeEl('span', '', `${state.needsReview.length} entry needs review — tap to fix`));
-        r.appendChild(makeEl('span', 'pill pill-amber', 'FIX'));
+        r.appendChild(makeEl('span', 'pill pill-warn', 'FIX'));
         warn.appendChild(r);
         warn.onclick = () => openMealOrReviewEdit(state.needsReview[0], true);
         el.phoneViewport.appendChild(warn);
       }
 
-      const kpiGrid = makeEl('div', 'kpi-two-col');
-      const wCard = makeEl('div', 'm-card');
-      wCard.appendChild(makeEl('span', 'pill pill-sky', 'WORKOUTS'));
-      wCard.appendChild(makeEl('div', 'kpi-num', `${state.workouts.length} SETS`));
-      const vol = state.workouts.reduce((sum, w) => sum + w.weightKg * w.reps, 0);
-      wCard.appendChild(makeEl('div', 'panel-sub tabular', `${Math.round(vol)} kg volume`));
-      wCard.lastChild.style.margin = '0';
-
-      const mCard = makeEl('div', 'm-card');
-      mCard.appendChild(makeEl('span', 'pill pill-emerald', 'NUTRITION'));
-      mCard.appendChild(makeEl('div', 'kpi-num', `${Math.round(totals.kcal)} KCAL`));
-      mCard.appendChild(
-        makeEl('div', 'panel-sub tabular', `${totals.p.toFixed(0)}P • ${totals.c.toFixed(0)}C • ${totals.f.toFixed(0)}F`)
-      );
-      mCard.lastChild.style.margin = '0';
-
-      kpiGrid.appendChild(wCard);
-      kpiGrid.appendChild(mCard);
-      el.phoneViewport.appendChild(kpiGrid);
-
-      el.phoneViewport.appendChild(makeEl('div', 'panel-sub', 'RECENT SYNCED LOGS'));
-      el.phoneViewport.lastChild.style.marginBottom = '0';
-      for (const item of state.recentFeed.slice(0, 5)) {
-        const fc = makeEl('div', 'm-card');
-        const row = makeEl('div', 'm-row-between');
-        const pillCls = item.kind === 'WORKOUT' ? 'pill-sky' : item.kind === 'DIET' ? 'pill-emerald' : 'pill-amber';
-        row.appendChild(makeEl('span', `pill ${pillCls}`, item.kind));
-        const txtCol = makeEl('div');
-        txtCol.style.flex = '1';
-        txtCol.appendChild(makeEl('div', '', item.title));
-        txtCol.appendChild(makeEl('div', 'panel-sub', item.sub));
-        txtCol.lastChild.style.margin = '0';
-        row.appendChild(txtCol);
-        fc.appendChild(row);
-        el.phoneViewport.appendChild(fc);
+      // Weekly Consistency Dots
+      const weekCard = makeEl('div', 'm-card');
+      const wh = makeEl('div', 'm-row-between');
+      wh.appendChild(makeEl('span', 'eyebrow-date', 'THIS WEEK'));
+      wh.appendChild(makeEl('span', 'eyebrow-date gold', hasToday ? '6 / 7 ACTIVE' : '5 / 7 ACTIVE'));
+      weekCard.appendChild(wh);
+      const dots = makeEl('div', 'week-dots');
+      const week = [
+        ['M', true, false],
+        ['T', true, false],
+        ['W', true, false],
+        ['T', true, false],
+        ['F', true, false],
+        ['S', true, false],
+        ['S', hasToday, true],
+      ];
+      for (const [d, done, isToday] of week) {
+        const col = makeEl('div', 'week-day');
+        col.appendChild(makeEl('span', '', d));
+        const dot = makeEl('div', `week-dot ${done ? 'done' : ''} ${isToday && !done ? 'today-ring' : ''}`, done ? '✓' : '');
+        col.appendChild(dot);
+        dots.appendChild(col);
       }
+      weekCard.appendChild(dots);
+      el.phoneViewport.appendChild(weekCard);
+
+      // 2x2 Bento Grid
+      const grid = makeEl('div', 'kpi-two-col');
+      for (const [label, value, note, gold] of [
+        ['VOLUME', `${displayStats.volumeKg.toLocaleString()} kg`, displayStats.isPrevFallback ? 'Yesterday' : 'Today', false],
+        ['SETS LOGGED', `${displayStats.sets}`, `${state.flashQueue.length} queued on Pi`, false],
+        ['CALORIES', `${displayStats.kcal.toLocaleString()}`, 'Deterministic sum', false],
+        ['PROTEIN GOAL', `${displayStats.proteinG.toFixed(0)}g / 150g`, `${Math.round((displayStats.proteinG / 150) * 100)}% hit`, true],
+      ]) {
+        const kc = makeEl('div', 'm-card');
+        kc.appendChild(makeEl('span', 'eyebrow-date', label));
+        kc.appendChild(makeEl('div', `kpi-num ${gold ? 'kpi-gold' : ''}`, value));
+        const nt = makeEl('div', 'panel-sub', note);
+        nt.style.margin = '0';
+        kc.appendChild(nt);
+        grid.appendChild(kc);
+      }
+      el.phoneViewport.appendChild(grid);
     } else if (state.activeTab === 'workouts') {
       const hdr = makeEl('div', 'phone-header');
       hdr.appendChild(makeEl('h2', '', 'WORKOUTS'));
-      hdr.appendChild(makeEl('span', 'pill pill-sky', 'TODAY'));
+      hdr.appendChild(makeEl('span', 'pill pill-gold', state.todayHasLogs ? 'TODAY • DEC 6' : 'NO LOGS TODAY'));
       el.phoneViewport.appendChild(hdr);
+
+      const banner = makeEl('div', 'workout-banner');
+      const bImg = document.createElement('img');
+      bImg.src = 'assets/img/photo-f19387212-960.jpg';
+      bImg.alt = 'Olympic barbell resting on gym floor mat';
+      banner.appendChild(bImg);
+      banner.appendChild(makeEl('div', 'workout-banner-scrim'));
+      const stats = makeEl('div', 'workout-banner-stats');
+      const totalReps = state.workouts.reduce((s, w) => s + w.reps, 0);
+      for (const [k, v, g] of [
+        ['SETS', String(state.workouts.length), false],
+        ['REPS', String(totalReps), false],
+        ['VOLUME', `${Math.round(todayVol).toLocaleString()} kg`, true],
+      ]) {
+        const col = makeEl('div');
+        col.appendChild(makeEl('div', 'eyebrow-date', k));
+        col.appendChild(makeEl('div', `kpi-num ${g ? 'kpi-gold' : ''}`, v));
+        stats.appendChild(col);
+      }
+      banner.appendChild(stats);
+      el.phoneViewport.appendChild(banner);
+
+      if (state.workouts.length === 0) {
+        const empty = makeEl('div', 'm-card');
+        empty.appendChild(makeEl('strong', '', 'No sets synced today yet'));
+        empty.appendChild(makeEl('div', 'panel-sub', 'Press & hold on handheld, then tap SYNC in the bottom dock.'));
+        el.phoneViewport.appendChild(empty);
+      }
 
       const grouped = new Map();
       for (const w of state.workouts) {
@@ -858,15 +998,15 @@
         const card = makeEl('div', 'm-card');
         const ch = makeEl('div', 'm-row-between');
         ch.appendChild(makeEl('strong', '', exercise));
-        ch.appendChild(makeEl('span', 'pill pill-sky', `${sets.length} SETS`));
+        ch.appendChild(makeEl('span', 'pill pill-gold', `${sets.length} SETS`));
         card.appendChild(ch);
         for (const s of sets) {
           const row = makeEl('button', 'sub-row');
           row.type = 'button';
           row.appendChild(makeEl('span', '', `SET ${s.setNumber}`));
           row.appendChild(makeEl('strong', 'tabular', `${s.weightKg} kg`));
-          row.appendChild(makeEl('strong', 'tabular', `${s.reps} reps`));
-          row.appendChild(makeEl('span', 'pill pill-sky', 'EDIT'));
+          row.appendChild(makeEl('strong', 'tabular kpi-gold', `${s.reps} reps`));
+          row.appendChild(makeEl('span', 'pill pill-silver', 'EDIT'));
           row.onclick = () => openWorkoutEdit(s);
           card.appendChild(row);
         }
@@ -875,17 +1015,25 @@
     } else if (state.activeTab === 'meals') {
       const hdr = makeEl('div', 'phone-header');
       hdr.appendChild(makeEl('h2', '', 'MEALS & MACROS'));
-      hdr.appendChild(makeEl('span', 'pill pill-emerald', 'DETERMINISTIC'));
+      hdr.appendChild(makeEl('span', 'pill pill-silver', 'DETERMINISTIC'));
       el.phoneViewport.appendChild(hdr);
 
       const sumCard = makeEl('div', 'm-card');
-      sumCard.appendChild(makeEl('div', 'kpi-num', `${Math.round(totals.kcal)} kcal`));
+      sumCard.appendChild(makeEl('span', 'eyebrow-date', 'DAILY TOTALS'));
+      sumCard.appendChild(makeEl('div', 'kpi-num', `${Math.round(todayTotals.kcal).toLocaleString()} kcal`));
       const row = makeEl('div', 'm-row-between tabular');
-      row.appendChild(makeEl('span', '', `Protein: ${totals.p.toFixed(1)}g`));
-      row.appendChild(makeEl('span', '', `Carbs: ${totals.c.toFixed(1)}g`));
-      row.appendChild(makeEl('span', '', `Fat: ${totals.f.toFixed(1)}g`));
+      row.appendChild(makeEl('span', 'kpi-gold', `Protein: ${todayTotals.p.toFixed(1)}g`));
+      row.appendChild(makeEl('span', '', `Carbs: ${todayTotals.c.toFixed(1)}g`));
+      row.appendChild(makeEl('span', '', `Fat: ${todayTotals.f.toFixed(1)}g`));
       sumCard.appendChild(row);
       el.phoneViewport.appendChild(sumCard);
+
+      const slotThumbs = {
+        breakfast: ['assets/img/photo-f83080862-960.jpg', 'Oatmeal breakfast bowl'],
+        lunch: ['assets/img/photo-f40816254-960.jpg', 'Indian dal in steel bowl'],
+        dinner: ['assets/img/photo-f40816254-960.jpg', 'Dinner meal'],
+        snacks: ['assets/img/photo-f83080862-960.jpg', 'Snack bowl'],
+      };
 
       for (const slot of ['breakfast', 'lunch', 'dinner', 'snacks']) {
         const items = state.meals.filter((m) => m.slot === slot);
@@ -893,7 +1041,17 @@
         const slotSum = items.reduce((a, b) => ({ kcal: a.kcal + b.kcal, p: a.p + b.p }), { kcal: 0, p: 0 });
         const card = makeEl('div', 'm-card');
         const ch = makeEl('div', 'm-row-between');
-        ch.appendChild(makeEl('span', 'pill pill-emerald', slot.toUpperCase()));
+        const leftMeta = makeEl('div', '');
+        leftMeta.style.display = 'flex';
+        leftMeta.style.alignItems = 'center';
+        leftMeta.style.gap = '10px';
+        const thumb = document.createElement('img');
+        thumb.className = 'meal-thumb';
+        thumb.src = slotThumbs[slot][0];
+        thumb.alt = slotThumbs[slot][1];
+        leftMeta.appendChild(thumb);
+        leftMeta.appendChild(makeEl('span', 'pill pill-gold', slot.toUpperCase()));
+        ch.appendChild(leftMeta);
         ch.appendChild(makeEl('span', 'tabular', `${Math.round(slotSum.kcal)} kcal • ${slotSum.p.toFixed(1)}g P`));
         card.appendChild(ch);
         for (const item of items) {
@@ -919,11 +1077,24 @@
     } else if (state.activeTab === 'staples') {
       const hdr = makeEl('div', 'phone-header');
       hdr.appendChild(makeEl('h2', '', 'PERSONAL STAPLES'));
-      const addBtn = makeEl('button', 'btn-sturdy btn-primary', '+ ADD');
+      const addBtn = makeEl('button', 'btn-sturdy btn-chalk', '+ ADD');
       addBtn.type = 'button';
+      addBtn.style.minHeight = '40px';
       addBtn.onclick = () => openStapleModal(null);
       hdr.appendChild(addBtn);
       el.phoneViewport.appendChild(hdr);
+
+      const banner = makeEl('div', 'workout-banner');
+      banner.style.minHeight = '76px';
+      const kImg = document.createElement('img');
+      kImg.src = 'assets/img/photo-f590288-500.jpg';
+      kImg.alt = 'Cast iron kettlebell';
+      banner.appendChild(kImg);
+      banner.appendChild(makeEl('div', 'workout-banner-scrim'));
+      const txtWrap = makeEl('div', 'workout-banner-stats');
+      txtWrap.appendChild(makeEl('div', '', 'Injected into Gemma 4 E2B prompt on every offline BLE sync.'));
+      banner.appendChild(txtWrap);
+      el.phoneViewport.appendChild(banner);
 
       for (const st of state.staples) {
         const card = makeEl('button', 'm-card');
@@ -932,8 +1103,8 @@
         card.style.cursor = 'pointer';
         const ch = makeEl('div', 'm-row-between');
         ch.style.width = '100%';
-        ch.appendChild(makeEl('span', 'pill pill-emerald', `"${st.trigger}"`));
-        ch.appendChild(makeEl('span', '', 'EDIT'));
+        ch.appendChild(makeEl('span', 'pill pill-gold', `"${st.trigger}"`));
+        ch.appendChild(makeEl('span', 'pill pill-silver', 'EDIT'));
         card.appendChild(ch);
         card.appendChild(makeEl('div', '', st.definition));
         card.onclick = () => openStapleModal(st);
@@ -941,20 +1112,20 @@
       }
     } else if (state.activeTab === 'settings') {
       const hdr = makeEl('div', 'phone-header');
-      const backBtn = makeEl('button', 'btn-sturdy', '← BACK');
+      const backBtn = makeEl('button', 'pill pill-silver', '← HOME');
       backBtn.type = 'button';
       backBtn.onclick = () => {
-        state.activeTab = 'sync';
+        state.activeTab = 'home';
         renderPhone();
       };
       hdr.appendChild(backBtn);
-      hdr.appendChild(makeEl('h2', '', 'SETUP'));
+      hdr.appendChild(makeEl('h2', '', 'MODEL & BLE'));
       el.phoneViewport.appendChild(hdr);
 
       const llm = makeEl('div', 'm-card');
       const lh = makeEl('div', 'm-row-between');
       lh.appendChild(makeEl('strong', '', 'Gemma 4 E2B (.litertlm)'));
-      lh.appendChild(makeEl('span', 'pill pill-emerald', state.modelLoaded ? 'LOADED' : 'MISSING'));
+      lh.appendChild(makeEl('span', 'pill pill-gold', state.modelLoaded ? 'LOADED' : 'MISSING'));
       llm.appendChild(lh);
       llm.appendChild(makeEl('div', 'panel-sub', 'Offline LiteRT-LM runtime • Moto G54 5G (12 GB RAM)'));
       llm.lastChild.style.margin = '0';
@@ -963,7 +1134,7 @@
       const ble = makeEl('div', 'm-card');
       const bh = makeEl('div', 'm-row-between');
       bh.appendChild(makeEl('strong', '', 'BLE Transport'));
-      const toggleBtn = makeEl('button', 'btn-sturdy btn-amber', state.fakeBleEnabled ? 'SIMULATOR' : 'REAL BLE');
+      const toggleBtn = makeEl('button', 'btn-sturdy btn-gold-outline', state.fakeBleEnabled ? 'SIMULATOR' : 'REAL BLE');
       toggleBtn.type = 'button';
       toggleBtn.onclick = () => {
         state.fakeBleEnabled = !state.fakeBleEnabled;
@@ -976,6 +1147,43 @@
   }
 
   // Event bindings
+  el.launchSplashBtn.addEventListener('click', triggerSplash);
+  el.splashOverlay.addEventListener('click', () => {
+    clearTimeout(splashTimeout);
+    el.splashOverlay.classList.add('hidden');
+  });
+
+  el.dayStateBtn.addEventListener('click', () => {
+    if (state.todayHasLogs) {
+      state.todayHasLogs = false;
+      state.workouts = [];
+      state.meals = [];
+      el.dayStateBtn.textContent = 'Day State: Empty (Prev Day)';
+    } else {
+      state.todayHasLogs = true;
+      state.workouts = [
+        { id: 'w-1', exercise: 'Incline Dumbbell Press', setNumber: 1, weightKg: 10.0, reps: 12 },
+        { id: 'w-2', exercise: 'Incline Dumbbell Press', setNumber: 2, weightKg: 12.5, reps: 10 },
+        { id: 'w-3', exercise: 'Barbell Back Squat', setNumber: 1, weightKg: 80.0, reps: 6 },
+      ];
+      state.meals = [
+        { id: 'm-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
+        { id: 'm-2', slot: 'lunch', name: 'Toor Dal (cooked)', qty: '200 g', kcal: 232, p: 14.2, c: 38.0, f: 2.4 },
+        { id: 'm-3', slot: 'lunch', name: 'Cooked White Rice', qty: '150 g', kcal: 195, p: 4.1, c: 42.3, f: 0.5 },
+        { id: 'm-4', slot: 'lunch', name: 'Home Chapati (Staple)', qty: '2 pcs', kcal: 220, p: 6.4, c: 40.0, f: 4.0 },
+      ];
+      el.dayStateBtn.textContent = 'Day State: Today Has Logs';
+    }
+    renderPhone();
+  });
+
+  el.navPickBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.navVariant = btn.dataset.nav;
+      renderFooter();
+    });
+  });
+
   el.powerSwitchBtn.addEventListener('click', () => {
     state.powerOn = !state.powerOn;
     stopRestTimer();
@@ -1051,13 +1259,6 @@
     if (!state.powerOn) return;
     beginRecording();
     setTimeout(finishRecording, 600);
-  });
-
-  el.navBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.activeTab = btn.dataset.tab;
-      renderPhone();
-    });
   });
 
   setInterval(() => {
