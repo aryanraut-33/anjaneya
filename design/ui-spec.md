@@ -38,22 +38,29 @@
   - **`S4`**: `BG2` (Summit Gada) + `Font 2` (Spear wordmark in upper storm sky)
 
 ### Screen 1: Home (`Home` — renamed from `Sync`)
-- **Top Header**: Date label (`SUNDAY, DEC 6`) + `"ANJANEYA"` + subtle **`MODEL • BLE`** pill button on top-right (opens Device & Model Setup; **zero day/night sun toggle**).
+- **Top Header**: Clickable date eyebrow (`SUNDAY, DEC 6 ▾` — opens **History Calendar** bottom sheet; shows `TODAY` reset pill when viewing a past date) + `"ANJANEYA"` + subtle **`MODEL • BLE`** pill button on top-right (**zero day/night sun toggle**).
 - **Dynamic Progress Context Rule**:
-  - **When logs exist today**: Displays **`TODAY'S PROGRESS`** (sets, volume, kcal, protein/carbs/fat).
-  - **When 0 logs exist today**: Automatically displays **`YESTERDAY'S PROGRESS`** (with subtle `"PREVIOUS DAY • NO LOGS TODAY"` pill) so the dashboard never greets you with cold `0`s before your first set or breakfast.
-- **Hero Focus Card** (with custom single-arm dumbbell row photo `home-hero.jpg` masked on right side): Shows current focus (`"TODAY'S PROGRESS"` or `"YESTERDAY'S PROGRESS"`), queued handheld logs (`Q: N`), and a stark chalk-white pill **`VIEW WORKOUTS`** / **`LOG CHECK`** CTA.
-- **Weekly Consistency Strip**: Minimalist `M T W T F S S` monochrome circles (`#F5F4F0` checkmark filled on active days, `#D4AF7A` ring on today).
+  - **When logs exist today (`selectedDate == today`)**: Displays **`TODAY'S PROGRESS`** (sets, volume, kcal, protein/carbs/fat).
+  - **When 0 logs exist today (`selectedDate == today`)**: Automatically displays **`YESTERDAY'S PROGRESS`** (with subtle `"PREVIOUS DAY • NO LOGS TODAY"` pill) so the dashboard never greets you with cold `0`s before your first set or breakfast.
+  - **When viewing any past date (`selectedDate < today`, e.g. `1W Ago • Nov 29`)**: Displays that stored date's workouts & nutrition totals from `drift` SQLite, with a `TODAY` pill to snap back.
+- **Hero Focus Card** (with custom single-arm dumbbell row photo `home-hero.jpg` masked on right side): Shows current focus (`"TODAY'S PROGRESS"`, `"YESTERDAY'S PROGRESS"`, or `"1 WEEK AGO • NOV 29"`), queued handheld logs (`Q: N`), and a stark chalk-white pill **`VIEW WORKOUTS`** / **`LOG CHECK`** CTA.
+- **Interactive Weekly Consistency Strip**: Minimalist `M T W T F S S` monochrome circles (`#F5F4F0` checkmark filled on active days, `#D4AF7A` ring on today/selected day; tapping any day circle jumps straight to that day's logs, plus **`CALENDAR ▾`** opens multi-week history).
 - **2×2 Rugged Bento Metrics**: `VOLUME`, `SETS`, `CALORIES`, `PROTEIN %` (gold progress ring).
 - **Needs Review Strip** *(only if `llm_status == failed`)*: Copper-amber inline action card (`FR-12`).
 
 ### Screen 2: Workouts (`Workouts`)
+- Header **`WORKOUTS`** + interactive **`‹  TODAY • DEC 6 ▾  ›`** date stepper (`Nav/DateStepper`) querying `workout_sets` by `session_date` (`‹`/`›` steps 1 day; tapping center label opens **History Calendar** bottom sheet).
 - Compact dark barbell hero banner (`photo-f19387212-960.jpg` darkened under `#0B0B0C` gradient) + KPI strip (`SETS`, `REPS`, `VOLUME kg`).
-- Exercise cards (`Incline Dumbbell Press`, `Barbell Back Squat`) with tabular set rows (`SET 1 | 10.0 kg | 12 reps`) + tap-to-edit sheet (`FR-12`).
+- Exercise cards (`Incline Dumbbell Press`, `Barbell Back Squat`) with tabular set rows (`SET 1 | 10.0 kg | 12 reps`) + tap-to-edit sheet (`FR-12`) for both today and historical days.
 
 ### Screen 3: Meals & Macros (`Meals`)
-- Deterministic daily totals card (`kcal`, `Protein`, `Carbs`, `Fat`) with gold/silver progress bars.
+- Header **`MEALS & MACROS`** + interactive **`‹  TODAY • DEC 6 ▾  ›`** date stepper (`Nav/DateStepper`) querying `diet_entries` by `meal_date`.
+- Deterministic daily totals card (`DAILY TOTALS • DETERMINISTIC`, `kcal`, `Protein`, `Carbs`, `Fat`) with gold/silver progress bars.
 - Meal slot cards (`Breakfast`, `Lunch`, `Dinner`, `Snacks`) accented with subtle oatmeal (`f83080862`) / black-granite dal (`f40816254`) thumbnails + tap-to-edit (`FR-12`).
+
+### Screen 6: Date History Calendar (`Bottom Sheet Modal` — `drift` Persistence)
+- Accessible from Home's date eyebrow / `CALENDAR ▾` or the `‹ DATE ▾ ›` stepper pill on `Workouts` and `Meals`.
+- Includes quick jump chips (`TODAY`, `YESTERDAY`, `1W AGO`), scrollable calendar grid with burnished gold `#D4AF7A` dots under logged dates, selected-date macro/volume preview card, and chalk CTA (`OPEN <DATE> LOGS`).
 
 ### Screen 4: Personal Staples (`Staples` — `FR-11`)
 - Minimalist staple cards (`"my protein shake"` `759 kcal · 55.3g P`, `"home chapati"`, `"whole egg"`, `"egg white"`) + `+ ADD` white/gold pill.
