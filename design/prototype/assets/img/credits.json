@@ -1,0 +1,55 @@
+{
+  "note": "Vetted CC BY / CC BY-SA open-source imagery via Wikimedia Commons for Anjaneya v1.0 UI & prototypes.",
+  "photos": [
+    {
+      "file": "photo-f104918371-500.jpg",
+      "id": "f104918371",
+      "alt": "Strength athlete pressing dumbbell overhead in monochrome",
+      "by": "Kiet Le",
+      "licence": "CC BY 2.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+      "page": "https://commons.wikimedia.org/wiki/File:HIIT_Workout.jpg",
+      "source": "Wikimedia Commons"
+    },
+    {
+      "file": "photo-f19387212-960.jpg",
+      "id": "f19387212",
+      "alt": "Olympic barbell resting on gym floor mat",
+      "by": "Tomáš Pilík",
+      "licence": "CC BY-SA 3.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "page": "https://commons.wikimedia.org/wiki/File:Olympic_barbell.jpg",
+      "source": "Wikimedia Commons"
+    },
+    {
+      "file": "photo-f590288-500.jpg",
+      "id": "f590288",
+      "alt": "Cast iron kettlebell strength equipment",
+      "by": "Detlef Romeike",
+      "licence": "CC BY-SA 2.5",
+      "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.5",
+      "page": "https://commons.wikimedia.org/wiki/File:Kettlebell_truebalance_romeike.jpg",
+      "source": "Wikimedia Commons"
+    },
+    {
+      "file": "photo-f83080862-960.jpg",
+      "id": "f83080862",
+      "alt": "Oatmeal and banana breakfast bowl",
+      "by": "Ella Olsson from Stockholm, Sweden",
+      "licence": "CC BY 2.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+      "page": "https://commons.wikimedia.org/wiki/File:Banana_Oatmeal_Breakfast_Bowl_(44302857265).jpg",
+      "source": "Wikimedia Commons"
+    },
+    {
+      "file": "photo-f40816254-960.jpg",
+      "id": "f40816254",
+      "alt": "Cooked Indian dal in steel bowl on dark granite",
+      "by": "Neha Sonal",
+      "licence": "CC BY-SA 4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "page": "https://commons.wikimedia.org/wiki/File:Dal,_part_of_the_Indian_staple_diet.jpg",
+      "source": "Wikimedia Commons"
+    }
+  ]
+}
