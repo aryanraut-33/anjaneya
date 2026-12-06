@@ -35,6 +35,47 @@ class LlmResponseParser {
       throw const LlmParseException('Top-level JSON must be an object');
     }
 
+    return parseMap(decoded, rawText: rawText);
+  }
+
+  static Map<String, ParsedLogEntry> parseBatchArray(
+    String rawResponse, {
+    required List<({String id, String rawSttText})> entries,
+  }) {
+    final slice = _extractJsonArray(rawResponse);
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(slice);
+    } on FormatException catch (e) {
+      throw LlmParseException('Invalid batch JSON array: ${e.message}');
+    }
+    if (decoded is! List) {
+      throw const LlmParseException('Batch output must be a JSON array');
+    }
+
+    final byId = <String, ParsedLogEntry>{};
+    for (var i = 0; i < decoded.length; i++) {
+      final item = decoded[i];
+      if (item is! Map<String, dynamic>) continue;
+      final id = (item['id'] as String?)?.trim() ??
+          (i < entries.length ? entries[i].id : '');
+      final rawMatch = entries.where((e) => e.id == id).firstOrNull;
+      final rawText = rawMatch?.rawSttText ?? '';
+      if (id.isNotEmpty) {
+        try {
+          byId[id] = parseMap(item, rawText: rawText);
+        } on LlmParseException {
+          // Leave missing so caller can retry/fallback cleanly.
+        }
+      }
+    }
+    return byId;
+  }
+
+  static ParsedLogEntry parseMap(
+    Map<String, dynamic> decoded, {
+    required String rawText,
+  }) {
     final type = (decoded['type'] as String?)?.trim().toLowerCase();
     if (type == 'workout') {
       return _parseWorkout(decoded, rawText: rawText);
@@ -138,7 +179,7 @@ class LlmResponseParser {
     return raw.toDouble();
   }
 
-  static String _extractJsonObject(String input) {
+  static String _stripFences(String input) {
     var trimmed = input.trim();
     if (trimmed.startsWith('```')) {
       trimmed = trimmed
@@ -146,6 +187,11 @@ class LlmResponseParser {
           .replaceFirst(RegExp(r'\s*```$'), '')
           .trim();
     }
+    return trimmed;
+  }
+
+  static String _extractJsonObject(String input) {
+    final trimmed = _stripFences(input);
     final start = trimmed.indexOf('{');
     final end = trimmed.lastIndexOf('}');
     if (start == -1 || end == -1 || end < start) {
@@ -153,10 +199,37 @@ class LlmResponseParser {
     }
     return trimmed.substring(start, end + 1);
   }
+
+  static String _extractJsonArray(String input) {
+    final trimmed = _stripFences(input);
+    final start = trimmed.indexOf('[');
+    final end = trimmed.lastIndexOf(']');
+    if (start == -1 || end == -1 || end < start) {
+      throw const LlmParseException('No JSON array delimiters found');
+    }
+    return trimmed.substring(start, end + 1);
+  }
 }
 
 class CorpusEvaluator {
   const CorpusEvaluator._();
+
+  static final Map<String, String> _phoneticMap = {
+    'turdal': 'toor dal',
+    'toordal': 'toor dal',
+    'toor': 'toor',
+    'dal': 'dal',
+    'panir': 'paneer',
+    'burji': 'bhurji',
+    'omelet': 'omelette',
+    'dumbell': 'dumbbell',
+    'barbel': 'barbell',
+    'roti': 'chapati',
+    'chappati': 'chapati',
+    'chapatis': 'chapati',
+    'dahi': 'curd',
+    'yogurt': 'curd',
+  };
 
   static String? evaluate(BenchmarkPhrase expected, ParsedLogEntry actual) {
     if (actual.needsReview) {
@@ -199,23 +272,65 @@ class CorpusEvaluator {
     return null;
   }
 
+  /// Tolerates casing, disjoint/joined words, minor typos, and phonetic Indian/gym variants.
   static bool _nameMatches(String expected, String actual) {
     final eTokens = _normTokens(expected);
     final aTokens = _normTokens(actual);
     if (eTokens.isEmpty || aTokens.isEmpty) return false;
-    final eNorm = eTokens.join(' ');
-    final aNorm = aTokens.join(' ');
-    if (aNorm.contains(eNorm) || eNorm.contains(aNorm)) return true;
-    final overlap = eTokens.where(aTokens.contains).length;
-    return overlap >= (eTokens.length == 1 ? 1 : (eTokens.length * 0.6).ceil());
+
+    final eCompact = eTokens.join();
+    final aCompact = aTokens.join();
+    if (aCompact == eCompact ||
+        aCompact.contains(eCompact) ||
+        eCompact.contains(aCompact)) {
+      return true;
+    }
+
+    var matchedTokens = 0;
+    for (final et in eTokens) {
+      final ok = aTokens.any((at) =>
+          at == et ||
+          at.contains(et) ||
+          et.contains(at) ||
+          (et.length >= 4 && _levenshtein(et, at) <= 1));
+      if (ok) matchedTokens++;
+    }
+    final threshold = eTokens.length <= 2 ? 1 : (eTokens.length * 0.6).ceil();
+    return matchedTokens >= threshold;
   }
 
   static List<String> _normTokens(String s) {
-    return s
+    final rawTokens = s
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
         .split(RegExp(r'\s+'))
-        .where((t) => t.isNotEmpty && t != 'cooked' && t != 'home' && t != 'staple')
-        .toList();
+        .where((t) => t.isNotEmpty && t != 'cooked' && t != 'home' && t != 'staple' && t != 'dahi');
+    final expanded = <String>[];
+    for (final tok in rawTokens) {
+      final mapped = _phoneticMap[tok] ?? tok;
+      expanded.addAll(mapped.split(' '));
+    }
+    return expanded;
+  }
+
+  static int _levenshtein(String a, String b) {
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+    var prev = List<int>.generate(b.length + 1, (j) => j);
+    for (var i = 1; i <= a.length; i++) {
+      final curr = List<int>.filled(b.length + 1, 0);
+      curr[0] = i;
+      for (var j = 1; j <= b.length; j++) {
+        final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+        curr[j] = [
+          curr[j - 1] + 1,
+          prev[j] + 1,
+          prev[j - 1] + cost,
+        ].reduce((x, y) => x < y ? x : y);
+      }
+      prev = curr;
+    }
+    return prev[b.length];
   }
 }

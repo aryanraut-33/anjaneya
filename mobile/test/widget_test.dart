@@ -11,7 +11,7 @@ void main() {
     expect(find.textContaining('Loaded 20 corpus phrases'), findsOneWidget);
 
     // Switch off Native .litertlm toggle in headless widget test to exercise Dry-Run path
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(Switch).first);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('RUN 20-PHRASE TEST'));

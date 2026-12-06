@@ -12,17 +12,19 @@ abstract class LocalLlmBackend {
   String get label;
   bool get isReady;
   Future<void> initialize({required String modelPath});
-  Future<String> generateRaw(String prompt);
+  Future<String> generateRaw(String prompt, {int maxOutputTokens = 384});
   Future<void> dispose();
 }
 
 /// Live on-device Gemma 4 E2B backend backed by flutter_gemma + LiteRtLmEngine.
 class FlutterGemmaLitertlmBackend implements LocalLlmBackend {
   InferenceModel? _model;
+  PreferredBackend? _activeBackend;
   static bool _engineInitialized = false;
 
   @override
-  String get label => 'Gemma 4 E2B (LiteRT-LM On-Device)';
+  String get label =>
+      'Gemma 4 E2B (${_activeBackend?.name.toUpperCase() ?? "INIT"})';
 
   @override
   bool get isReady => _model != null;
@@ -42,13 +44,15 @@ class FlutterGemmaLitertlmBackend implements LocalLlmBackend {
     ).fromFile(modelPath).install();
 
     _model = await FlutterGemma.getActiveModel(
-      maxTokens: 2048,
+      maxTokens: 1024,
       preferredBackend: PreferredBackend.gpu,
+      enableSpeculativeDecoding: true,
     );
+    _activeBackend = _model?.activeBackend;
   }
 
   @override
-  Future<String> generateRaw(String prompt) async {
+  Future<String> generateRaw(String prompt, {int maxOutputTokens = 384}) async {
     final model = _model;
     if (model == null) {
       throw const LlmParseException('Model is not initialized');
@@ -58,7 +62,7 @@ class FlutterGemmaLitertlmBackend implements LocalLlmBackend {
       temperature: 0.1,
       topK: 1,
       enableThinking: false,
-      maxOutputTokens: 256,
+      maxOutputTokens: maxOutputTokens,
     );
     try {
       await session.addQueryChunk(Message.text(text: prompt, isUser: true));
@@ -76,6 +80,7 @@ class FlutterGemmaLitertlmBackend implements LocalLlmBackend {
   Future<void> dispose() async {
     await _model?.close();
     _model = null;
+    _activeBackend = null;
   }
 }
 
@@ -96,8 +101,20 @@ class DryRunCorpusLlmBackend implements LocalLlmBackend {
   }
 
   @override
-  Future<String> generateRaw(String prompt) async {
-    final match = RegExp(r'RAW TRANSCRIPT:\s*"([^"]*)"', multiLine: true).firstMatch(prompt);
+  Future<String> generateRaw(String prompt, {int maxOutputTokens = 384}) async {
+    if (prompt.contains('Return ONLY a valid JSON array')) {
+      final matches = RegExp(r'^([WD]\d{2}):\s*"([^"]*)"', multiLine: true)
+          .allMatches(prompt)
+          .toList();
+      final items = matches.map((m) {
+        final obj = Map<String, dynamic>.from(_inferStructured((m.group(2) ?? '').toLowerCase()));
+        obj['id'] = m.group(1);
+        return obj;
+      }).toList();
+      return jsonEncode(items);
+    }
+
+    final match = RegExp(r'In:\s*"([^"]*)"', multiLine: true).allMatches(prompt).lastOrNull;
     final raw = (match?.group(1) ?? '').toLowerCase();
     return jsonEncode(_inferStructured(raw));
   }
@@ -246,7 +263,7 @@ class DryRunCorpusLlmBackend implements LocalLlmBackend {
   }
 }
 
-/// Runs transcript extraction with single retry repair and guaranteed Needs Review fallback.
+/// Runs transcript extraction with single retry repair, batching support, and Needs Review fallback.
 class GemmaExtractionService {
   GemmaExtractionService({required this.backend});
 
@@ -260,7 +277,7 @@ class GemmaExtractionService {
       rawSttText: rawSttText,
       staples: staples,
     );
-    var rawOut = await backend.generateRaw(prompt);
+    var rawOut = await backend.generateRaw(prompt, maxOutputTokens: 384);
     try {
       final parsed = LlmResponseParser.parse(rawOut, rawText: rawSttText);
       return (entry: parsed, retried: false, rawOutput: rawOut);
@@ -271,7 +288,7 @@ class GemmaExtractionService {
         parseError: firstErr.message,
         staples: staples,
       );
-      rawOut = await backend.generateRaw(repairPrompt);
+      rawOut = await backend.generateRaw(repairPrompt, maxOutputTokens: 384);
       try {
         final retriedParsed = LlmResponseParser.parse(rawOut, rawText: rawSttText);
         return (entry: retriedParsed, retried: true, rawOutput: rawOut);
@@ -290,30 +307,92 @@ class GemmaExtractionService {
 
   Future<List<BenchmarkPhraseResult>> runCorpusBenchmark(
     BenchmarkCorpus corpus, {
+    bool useBatching = false,
+    int batchSize = 5,
     void Function(int done, int total, BenchmarkPhraseResult latest)? onProgress,
   }) async {
+    if (!useBatching) {
+      final results = <BenchmarkPhraseResult>[];
+      final total = corpus.phrases.length;
+      for (var i = 0; i < total; i++) {
+        final phrase = corpus.phrases[i];
+        final sw = Stopwatch()..start();
+        final outcome = await extractSingle(
+          rawSttText: phrase.simulatedStt,
+          staples: corpus.staples,
+        );
+        sw.stop();
+        final fail = CorpusEvaluator.evaluate(phrase, outcome.entry);
+        final item = BenchmarkPhraseResult(
+          phrase: phrase,
+          latencyMs: sw.elapsedMilliseconds,
+          passed: fail == null,
+          retried: outcome.retried,
+          rawOutput: outcome.rawOutput,
+          parsed: outcome.entry,
+          failureReason: fail,
+        );
+        results.add(item);
+        onProgress?.call(i + 1, total, item);
+      }
+      return results;
+    }
+
+    // Batched mode: send `batchSize` phrases per session to slash prompt-prefill overhead
     final results = <BenchmarkPhraseResult>[];
     final total = corpus.phrases.length;
-    for (var i = 0; i < total; i++) {
-      final phrase = corpus.phrases[i];
+    for (var start = 0; start < total; start += batchSize) {
+      final end = (start + batchSize < total) ? start + batchSize : total;
+      final chunk = corpus.phrases.sublist(start, end);
       final sw = Stopwatch()..start();
-      final outcome = await extractSingle(
-        rawSttText: phrase.simulatedStt,
-        staples: corpus.staples,
-      );
+      var parsedMap = <String, ParsedLogEntry>{};
+      var rawBatchOut = '';
+      try {
+        final batchPrompt = GemmaPromptBuilder.buildBatchExtractionPrompt(
+          entries: chunk.map((p) => (id: p.id, rawSttText: p.simulatedStt)).toList(),
+          staples: corpus.staples,
+        );
+        rawBatchOut = await backend.generateRaw(batchPrompt, maxOutputTokens: 700);
+        parsedMap = LlmResponseParser.parseBatchArray(
+          rawBatchOut,
+          entries: chunk.map((p) => (id: p.id, rawSttText: p.simulatedStt)).toList(),
+        );
+      } on LlmParseException {
+        // Fall through to individual retry for missing entries
+      }
       sw.stop();
-      final fail = CorpusEvaluator.evaluate(phrase, outcome.entry);
-      final item = BenchmarkPhraseResult(
-        phrase: phrase,
-        latencyMs: sw.elapsedMilliseconds,
-        passed: fail == null,
-        retried: outcome.retried,
-        rawOutput: outcome.rawOutput,
-        parsed: outcome.entry,
-        failureReason: fail,
-      );
-      results.add(item);
-      onProgress?.call(i + 1, total, item);
+      final perItemMs = (sw.elapsedMilliseconds / chunk.length).round();
+
+      for (final phrase in chunk) {
+        var entry = parsedMap[phrase.id];
+        var retried = false;
+        var itemRaw = rawBatchOut;
+        var itemMs = perItemMs;
+        if (entry == null) {
+          final singleSw = Stopwatch()..start();
+          final fallback = await extractSingle(
+            rawSttText: phrase.simulatedStt,
+            staples: corpus.staples,
+          );
+          singleSw.stop();
+          entry = fallback.entry;
+          retried = true;
+          itemRaw = fallback.rawOutput;
+          itemMs += singleSw.elapsedMilliseconds;
+        }
+        final fail = CorpusEvaluator.evaluate(phrase, entry);
+        final res = BenchmarkPhraseResult(
+          phrase: phrase,
+          latencyMs: itemMs,
+          passed: fail == null,
+          retried: retried,
+          rawOutput: itemRaw,
+          parsed: entry,
+          failureReason: fail,
+        );
+        results.add(res);
+        onProgress?.call(results.length, total, res);
+      }
     }
     return results;
   }

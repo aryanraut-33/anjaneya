@@ -3,33 +3,55 @@ import 'benchmark_models.dart';
 class GemmaPromptBuilder {
   const GemmaPromptBuilder._();
 
+  static const String compactSystemRules = '''
+Extract voice fitness/diet text into STRICT JSON ONLY (no markdown).
+Rules:
+1. Convert number words: one=1, two=2, three=3, four=4, five=5, six=6, seven=7, eight=8, nine=9, ten=10, twelve=12.
+2. Keep full exercise modifiers (Romanian, Cable, Overhead, Incline, Seated).
+3. For meals, extract EVERY food/drink separated by commas or "and" into items[]; never drop the 2nd or 3rd item.
+
+Examples:
+In: "lat pull down set two 45 kg 12 reps"
+Out: {"type":"workout","workout":{"exercise_name":"Lat Pulldown","set_number":2,"weight_kg":45,"reps":12}}
+In: "lunch 150g chicken, 100g curd and 1 chapati"
+Out: {"type":"diet","meal_slot":"lunch","items":[{"item_name":"Grilled Chicken","quantity_label":"150 g","kcal":248,"protein_g":46.5,"carbs_g":0,"fat_g":5.4},{"item_name":"Curd","quantity_label":"100 g","kcal":62,"protein_g":3.5,"carbs_g":4.7,"fat_g":3},{"item_name":"Home Chapati","quantity_label":"1 pc","kcal":110,"protein_g":3.2,"carbs_g":20,"fat_g":2}]}
+''';
+
   static String buildExtractionPrompt({
     required String rawSttText,
     required List<PersonalStaple> staples,
   }) {
-    final stapleLines = staples.isEmpty
-        ? '- None configured.'
-        : staples
-            .map((s) => '- "${s.triggerPhrase}": ${s.definitionText}')
-            .join('\n');
+    final stapleSummary = staples.isEmpty
+        ? 'None'
+        : staples.map((s) => '"${s.triggerPhrase}": ${s.definitionText}').join('\n');
 
     return '''
-You are Anjaneya's offline fitness & Indian nutrition extractor.
-Convert noisy voice transcript text into ONE strict JSON object and nothing else.
+$compactSystemRules
+Staples (exact macros when mentioned):
+$stapleSummary
 
-PERSONAL STAPLES (ALWAYS use exact macros below when trigger appears; scale linearly by count/servings):
-$stapleLines
+In: "$rawSttText"
+Out:
+'''.trim();
+  }
 
-NORMALIZATION RULES:
-- Fix ASR typos cleanly: "dumbell" -> "Dumbbell", "barbel" -> "Barbell", "turdal" -> "Toor Dal (cooked)", "panir burji" -> "Paneer Bhurji", "chapati"/"roti" -> "Home Chapati".
-- If transcript logs an exercise set, return ONLY:
-  {"type":"workout","workout":{"exercise_name":"<Canonical Exercise Name>","set_number":<int>=1,"weight_kg":<number>,"reps":<int>}}
-- If transcript logs food/drink, return ONLY:
-  {"type":"diet","meal_slot":"breakfast|lunch|dinner|snacks","items":[{"item_name":"<Clean Name>","quantity_label":"<e.g. 200 g or 2 pcs>","kcal":<number>,"protein_g":<number>,"carbs_g":<number>,"fat_g":<number>}]}
-- Never emit markdown fences, explanations, or extra keys.
+  static String buildBatchExtractionPrompt({
+    required List<({String id, String rawSttText})> entries,
+    required List<PersonalStaple> staples,
+  }) {
+    final stapleSummary = staples.isEmpty
+        ? 'None'
+        : staples.map((s) => '"${s.triggerPhrase}": ${s.definitionText}').join('\n');
+    final lines = entries.map((e) => '${e.id}: "${e.rawSttText}"').join('\n');
 
-RAW TRANSCRIPT:
-"$rawSttText"
+    return '''
+$compactSystemRules
+Staples:
+$stapleSummary
+
+Return ONLY a valid JSON array of objects, one per input line, in order, each adding "id":
+$lines
+Out:
 '''.trim();
   }
 
@@ -42,10 +64,10 @@ RAW TRANSCRIPT:
     return '''
 ${buildExtractionPrompt(rawSttText: rawSttText, staples: staples)}
 
-Your previous output was invalid ($parseError):
+Previous output failed ($parseError):
 $invalidOutput
 
-Return ONLY the fixed, valid JSON object now.
+Return ONLY the single valid JSON object now:
 '''.trim();
   }
 }

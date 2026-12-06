@@ -29,6 +29,7 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
   BenchmarkCorpus? _corpus;
   String _modelPath = '/sdcard/Download/gemma-4-E2B-it.litertlm';
   bool _useNativeEngine = true;
+  bool _useBatchedMode = true;
   bool _running = false;
   int _totalMs = 0;
   List<BenchmarkPhraseResult> _results = const [];
@@ -85,6 +86,8 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
       final sw = Stopwatch()..start();
       final outcomes = await service.runCorpusBenchmark(
         corpus,
+        useBatching: _useBatchedMode,
+        batchSize: 5,
         onProgress: (done, total, latest) {
           if (!mounted) return;
           setState(() {
@@ -205,6 +208,34 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
                       onChanged: _running
                           ? null
                           : (v) => setState(() => _useNativeEngine = v),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Batched Sync Mode (5 phrases / call)',
+                            style: TextStyle(color: _chalk, fontSize: 13),
+                          ),
+                          Text(
+                            _useBatchedMode
+                                ? 'Cuts prompt prefill 5x for faster CPU turnaround'
+                                : '1 phrase per Gemma session',
+                            style: const TextStyle(color: _silver, fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch.adaptive(
+                      value: _useBatchedMode,
+                      activeThumbColor: _gold,
+                      onChanged: _running
+                          ? null
+                          : (v) => setState(() => _useBatchedMode = v),
                     ),
                   ],
                 ),
