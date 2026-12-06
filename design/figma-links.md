@@ -9,5 +9,5 @@
 | :--- | :--- | :--- | :--- |
 | **`01 · Design System & Tokens`** | `6:19` | https://www.figma.com/design/yBtGXdG3UlgFTk4T3OHPM9?node-id=6-19 | 16 white-gold-silver dark tokens, `Button/PrimaryChalk`, `Button/CenterSyncPuck`, `Badge/StatusPill` |
 | **`02 · Handheld OLED (128x64)`** | `2:2` | https://www.figma.com/design/yBtGXdG3UlgFTk4T3OHPM9?node-id=2-2 | All 7 `SH1106 128×64` monochrome states (unchanged per review) |
-| **`03 · Android Companion v1.1 (390x844)`** | `8:2` | https://www.figma.com/design/yBtGXdG3UlgFTk4T3OHPM9?node-id=8-2 | Splash screen, Home (Today Active & Previous-Day Fallback), Workouts (barbell photo), Meals & Macros (oatmeal & dal photos), Personal Staples, Device & Model Setup |
-| **`Footer Navbar Options (Choose A–D)`** | `8:440` | https://www.figma.com/design/yBtGXdG3UlgFTk4T3OHPM9?node-id=8-440 | 4 subtle creative footer variants with `Home \| Workouts \| [SYNC] \| Meals \| Staples` |
+| **`03 · Android Companion v1.1 (390x844)`** | `8:2` | https://www.figma.com/design/yBtGXdG3UlgFTk4T3OHPM9?node-id=8-2 | Splash screen (`splash-anjaneya.jpg`), Home (`home-hero.jpg`, Today Active & Previous-Day Fallback), Workouts, Meals & Macros, Personal Staples, Device & Model Setup |
+| **`Footer Navbar Options (Option A Selected)`** | `8:440` | https://www.figma.com/design/yBtGXdG3UlgFTk4T3OHPM9?node-id=8-440 | Option A (Floating Capsule + Gold Puck) locked for MVP; Options B–D archived for reference |

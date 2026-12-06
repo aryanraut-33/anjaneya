@@ -13,7 +13,8 @@
   - **Brushed Silver (`#A3A3A8` / `#D4D4D8`)**: Inactive icons, metadata, secondary macro bars, and workout tags.
 - **Subtle Open-Source Imagery (`design/prototype/assets/img/`)**:
   - Low-key grayscale/warm-tinted Wikimedia Commons photos blended into dark gradient masks inside hero/section banners (never loud stock clutter):
-    - Home Focus Hero: Dumbbell overhead press (`f104918371`)
+    - Home Focus Hero: Custom single-arm dumbbell row (`home-hero.jpg`)
+    - Splash Screen Emblem: Custom monochrome etched meditating Anjaneya artwork (`splash-anjaneya.jpg`)
     - Workouts Header / Cards: Olympic barbell (`f19387212`) & cast-iron kettlebell (`f590288`)
     - Meals & Staples Cards: Oatmeal breakfast bowl (`f83080862`) & Indian dal in steel katori on black granite (`f40816254`)
 - **Typography & Tap Targets**: `Barlow Condensed` (`tabular-nums`) for lifts/macros/timers, `Barlow` for clean body text, `JetBrains Mono` for device telemetry/raw STT; all interactive surfaces `≥ 48dp` (`56dp` central Sync CTA).
@@ -28,7 +29,7 @@
 ## 3. Android Companion App (`390 × 844` Moto G54 5G)
 
 ### Screen 0: Launch Splash Screen (`App Icon Tap`)
-- Centered forged iron geometric **Anjaneya crest** (monogram `A` + barbell plate bevel in `#F5F4F0` & `#D4AF7A`).
+- Centered gold-bordered `184×184` square emblem featuring the custom **meditating Anjaneya** monochrome etched artwork (`splash-anjaneya.jpg`).
 - Wordmark: **`ANJANEYA`** (`Barlow Condensed Bold`, tracked) + subtitle `"OFFLINE IRON & FUEL"`.
 - Thin bottom progress indicator (`#D4AF7A` fill on `#2A2826` track) while `drift` SQLite + `Gemma 4 E2B` warm check runs, transitioning into **Home**.
 
@@ -37,7 +38,7 @@
 - **Dynamic Progress Context Rule**:
   - **When logs exist today**: Displays **`TODAY'S PROGRESS`** (sets, volume, kcal, protein/carbs/fat).
   - **When 0 logs exist today**: Automatically displays **`YESTERDAY'S PROGRESS`** (with subtle `"PREVIOUS DAY • NO LOGS TODAY"` pill) so the dashboard never greets you with cold `0`s before your first set or breakfast.
-- **Hero Focus Card** (with monochrome dumbbell press photo masked on right side): Shows current focus (`"TODAY'S PROGRESS"` or `"YESTERDAY'S PROGRESS"`), queued handheld logs (`Q: N`), and a stark chalk-white pill **`VIEW WORKOUTS`** / **`LOG CHECK`** CTA.
+- **Hero Focus Card** (with custom single-arm dumbbell row photo `home-hero.jpg` masked on right side): Shows current focus (`"TODAY'S PROGRESS"` or `"YESTERDAY'S PROGRESS"`), queued handheld logs (`Q: N`), and a stark chalk-white pill **`VIEW WORKOUTS`** / **`LOG CHECK`** CTA.
 - **Weekly Consistency Strip**: Minimalist `M T W T F S S` monochrome circles (`#F5F4F0` checkmark filled on active days, `#D4AF7A` ring on today).
 - **2×2 Rugged Bento Metrics**: `VOLUME`, `SETS`, `CALORIES`, `PROTEIN %` (gold progress ring).
 - **Needs Review Strip** *(only if `llm_status == failed`)*: Copper-amber inline action card (`FR-12`).
@@ -58,9 +59,6 @@
 
 ---
 
-## 4. Footer Navbar Variants (`Home | Workouts | [SYNC NOW] | Meals | Staples`)
-Four subtle, non-cluttered variants designed for side-by-side user selection:
-1. **Option A — Floating Capsule + Raised Gold Puck** *(Reference-inspired)*: Detached dark pill (`12px` bottom/side margin, `1px` `#2A2826` border) housing `Home`, `Workouts`, a centered elevated `54dp` circular `#D4AF7A` **Sync** puck, `Meals`, and `Staples`.
-2. **Option B — Machined Notch Dock + Gold Medallion**: Full-width matte `#141416` bar with a subtle top semicircular cradle framing a `58dp` circular `#D4AF7A` **Sync** medallion + thin gold active tab bar.
-3. **Option C — Split Twin-Wing Bar + Center Sync Hub**: Left wing `[Home · Workouts]` and right wing `[Meals · Staples]` as separate compact dark capsules flanking a floating circular `#F5F4F0` / `#D4AF7A` **Sync** hub.
-4. **Option D — Stepped Iron Bevel + Wide Gold SYNC Pill**: Clean full-width bottom dock with a slightly raised central horizontal pill labeled **`SYNC NOW`** (`#D4AF7A` fill, `#0B0B0C` bold text) for maximum chalky-thumb hit reliability.
+## 4. Footer Navbar (`Option A — Selected & Locked`)
+**Selected Variant**: **Option A — Floating Capsule + Raised Gold Puck** (`Home | Workouts | [SYNC] | Meals | Staples`)
+- Detached matte dark pill (`12px` bottom/side margin, `1.5px` `#2A2826` border, `999px` radius) housing `Home`, `Workouts`, a centered `54dp` circular `#D4AF7A` **Sync** puck, `Meals`, and `Staples`. *(Options B–D remain archived in Figma node `8:440` for reference.)*
