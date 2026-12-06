@@ -1,6 +1,38 @@
 (() => {
   'use strict';
 
+  const TODAY_ISO = '2026-12-06';
+
+  const HISTORY_DAYS = [
+    { iso: '2026-11-23', dayNum: '23', dowShort: 'MON', header: 'MON, NOV 23', pill: 'NOV 23' },
+    { iso: '2026-11-24', dayNum: '24', dowShort: 'TUE', header: 'TUE, NOV 24', pill: 'NOV 24' },
+    { iso: '2026-11-25', dayNum: '25', dowShort: 'WED', header: 'WED, NOV 25', pill: 'NOV 25' },
+    { iso: '2026-11-26', dayNum: '26', dowShort: 'THU', header: 'THU, NOV 26', pill: 'NOV 26' },
+    { iso: '2026-11-27', dayNum: '27', dowShort: 'FRI', header: 'FRI, NOV 27', pill: 'NOV 27' },
+    { iso: '2026-11-28', dayNum: '28', dowShort: 'SAT', header: 'SAT, NOV 28', pill: 'NOV 28' },
+    { iso: '2026-11-29', dayNum: '29', dowShort: 'SUN', header: 'SUN, NOV 29 • 1W AGO', pill: 'NOV 29 • 1W AGO' },
+    { iso: '2026-11-30', dayNum: '30', dowShort: 'MON', header: 'MON, NOV 30', pill: 'NOV 30' },
+    { iso: '2026-12-01', dayNum: '1', dowShort: 'TUE', header: 'TUE, DEC 1', pill: 'DEC 1' },
+    { iso: '2026-12-02', dayNum: '2', dowShort: 'WED', header: 'WED, DEC 2', pill: 'DEC 2' },
+    { iso: '2026-12-03', dayNum: '3', dowShort: 'THU', header: 'THU, DEC 3', pill: 'DEC 3' },
+    { iso: '2026-12-04', dayNum: '4', dowShort: 'FRI', header: 'FRI, DEC 4', pill: 'DEC 4' },
+    { iso: '2026-12-05', dayNum: '5', dowShort: 'SAT', header: 'SAT, DEC 5 • YESTERDAY', pill: 'DEC 5 • YEST' },
+    { iso: '2026-12-06', dayNum: '6', dowShort: 'SUN', header: 'SUNDAY, DEC 6', pill: 'TODAY • DEC 6' },
+  ];
+
+  const INITIAL_TODAY_WORKOUTS = () => [
+    { id: 'w-1', exercise: 'Incline Dumbbell Press', setNumber: 1, weightKg: 10.0, reps: 12 },
+    { id: 'w-2', exercise: 'Incline Dumbbell Press', setNumber: 2, weightKg: 12.5, reps: 10 },
+    { id: 'w-3', exercise: 'Barbell Back Squat', setNumber: 1, weightKg: 80.0, reps: 6 },
+  ];
+
+  const INITIAL_TODAY_MEALS = () => [
+    { id: 'm-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
+    { id: 'm-2', slot: 'lunch', name: 'Toor Dal (cooked)', qty: '200 g', kcal: 232, p: 14.2, c: 38.0, f: 2.4 },
+    { id: 'm-3', slot: 'lunch', name: 'Cooked White Rice', qty: '150 g', kcal: 195, p: 4.1, c: 42.3, f: 0.5 },
+    { id: 'm-4', slot: 'lunch', name: 'Home Chapati (Staple)', qty: '2 pcs', kcal: 220, p: 6.4, c: 40.0, f: 4.0 },
+  ];
+
   const state = {
     powerOn: true,
     oledState: 'READY',
@@ -25,22 +57,13 @@
       },
     ],
     activeTab: 'home', // home | workouts | meals | staples | settings
-    navVariant: 'A', // A | B | C | D
+    navVariant: 'A', // A locked
+    selectedDate: TODAY_ISO,
     todayHasLogs: true,
     syncing: false,
     lastSyncLabel: 'Last sync 2h ago',
     fakeBleEnabled: true,
     modelLoaded: true,
-    previousDaySummary: {
-      dateLabel: 'YESTERDAY • DEC 5',
-      focus: 'PULL & HYPERTROPHY',
-      setsCount: 16,
-      volumeKg: 5420,
-      kcal: 2180,
-      proteinG: 142,
-      carbsG: 235,
-      fatG: 68,
-    },
     staples: [
       {
         id: 'st-1',
@@ -81,53 +104,157 @@
         f: 0.1,
       },
     ],
-    workouts: [
-      { id: 'w-1', exercise: 'Incline Dumbbell Press', setNumber: 1, weightKg: 10.0, reps: 12 },
-      { id: 'w-2', exercise: 'Incline Dumbbell Press', setNumber: 2, weightKg: 12.5, reps: 10 },
-      { id: 'w-3', exercise: 'Barbell Back Squat', setNumber: 1, weightKg: 80.0, reps: 6 },
-    ],
-    meals: [
-      {
-        id: 'm-1',
-        slot: 'breakfast',
-        name: 'My Protein Shake (Staple)',
-        qty: '1 serving',
-        kcal: 759,
-        p: 55.3,
-        c: 60.2,
-        f: 34.4,
+    logsByDate: {
+      '2026-11-23': {
+        focus: 'PUSH & SHOULDERS',
+        workouts: [
+          { id: 'w-23-1', exercise: 'Overhead Barbell Press', setNumber: 1, weightKg: 45.0, reps: 8 },
+          { id: 'w-23-2', exercise: 'Overhead Barbell Press', setNumber: 2, weightKg: 45.0, reps: 8 },
+          { id: 'w-23-3', exercise: 'Dumbbell Lateral Raise', setNumber: 1, weightKg: 10.0, reps: 15 },
+        ],
+        meals: [
+          { id: 'm-23-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
+          { id: 'm-23-2', slot: 'dinner', name: 'Paneer Bhurji + 2 Chapatis', qty: '1 plate', kcal: 540, p: 28.0, c: 44.0, f: 26.0 },
+        ],
       },
-      {
-        id: 'm-2',
-        slot: 'lunch',
-        name: 'Toor Dal (cooked)',
-        qty: '200 g',
-        kcal: 232,
-        p: 14.2,
-        c: 38.0,
-        f: 2.4,
+      '2026-11-24': {
+        focus: 'BACK & BICEPS',
+        workouts: [
+          { id: 'w-24-1', exercise: 'Lat Pulldown', setNumber: 1, weightKg: 55.0, reps: 10 },
+          { id: 'w-24-2', exercise: 'Lat Pulldown', setNumber: 2, weightKg: 60.0, reps: 8 },
+        ],
+        meals: [
+          { id: 'm-24-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
+          { id: 'm-24-2', slot: 'lunch', name: 'Rajma + Boiled Rice', qty: '1 bowl', kcal: 480, p: 18.0, c: 82.0, f: 6.5 },
+        ],
       },
-      {
-        id: 'm-3',
-        slot: 'lunch',
-        name: 'Cooked White Rice',
-        qty: '150 g',
-        kcal: 195,
-        p: 4.1,
-        c: 42.3,
-        f: 0.5,
+      '2026-11-25': {
+        focus: 'REST & RECOVERY',
+        workouts: [],
+        meals: [],
       },
-      {
-        id: 'm-4',
-        slot: 'lunch',
-        name: 'Home Chapati (Staple)',
-        qty: '2 pcs',
-        kcal: 220,
-        p: 6.4,
-        c: 40.0,
-        f: 4.0,
+      '2026-11-26': {
+        focus: 'LOWER BODY STRENGTH',
+        workouts: [
+          { id: 'w-26-1', exercise: 'Barbell Back Squat', setNumber: 1, weightKg: 82.5, reps: 6 },
+          { id: 'w-26-2', exercise: 'Romanian Deadlift', setNumber: 1, weightKg: 90.0, reps: 8 },
+        ],
+        meals: [
+          { id: 'm-26-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
+          { id: 'm-26-2', slot: 'dinner', name: '4 Whole Egg Bhurji + Chapati', qty: '1 plate', kcal: 510, p: 31.6, c: 42.0, f: 24.0 },
+        ],
       },
-    ],
+      '2026-11-27': {
+        focus: 'UPPER HYPERTROPHY',
+        workouts: [
+          { id: 'w-27-1', exercise: 'Incline Dumbbell Press', setNumber: 1, weightKg: 15.0, reps: 10 },
+          { id: 'w-27-2', exercise: 'Chest-Supported Row', setNumber: 1, weightKg: 40.0, reps: 12 },
+        ],
+        meals: [
+          { id: 'm-27-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
+          { id: 'm-27-2', slot: 'lunch', name: 'Toor Dal + Rice + 2 Chapatis', qty: '1 meal', kcal: 647, p: 24.7, c: 120.3, f: 6.9 },
+        ],
+      },
+      '2026-11-28': {
+        focus: 'ARMS & CORE',
+        workouts: [
+          { id: 'w-28-1', exercise: 'EZ-Bar Curl', setNumber: 1, weightKg: 25.0, reps: 12 },
+          { id: 'w-28-2', exercise: 'Rope Tricep Pushdown', setNumber: 1, weightKg: 22.5, reps: 12 },
+        ],
+        meals: [
+          { id: 'm-28-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
+          { id: 'm-28-2', slot: 'snacks', name: '5 Boiled Egg Whites + 1 Whole Egg', qty: '6 eggs', kcal: 157, p: 24.3, c: 1.4, f: 5.5 },
+        ],
+      },
+      '2026-11-29': {
+        focus: 'UPPER BODY & ARMS',
+        workouts: [
+          { id: 'w-29-1', exercise: 'Barbell Bench Press', setNumber: 1, weightKg: 75.0, reps: 8 },
+          { id: 'w-29-2', exercise: 'Barbell Bench Press', setNumber: 2, weightKg: 75.0, reps: 7 },
+          { id: 'w-29-3', exercise: 'Incline Dumbbell Press', setNumber: 1, weightKg: 15.0, reps: 12 },
+          { id: 'w-29-4', exercise: 'Seated Cable Row', setNumber: 1, weightKg: 50.0, reps: 12 },
+        ],
+        meals: [
+          { id: 'm-29-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
+          { id: 'm-29-2', slot: 'lunch', name: 'Toor Dal + White Rice + 2 Chapatis', qty: '1 meal', kcal: 647, p: 24.7, c: 120.3, f: 6.9 },
+          { id: 'm-29-3', slot: 'dinner', name: 'Paneer Bhurji + 2 Chapatis', qty: '150 g + 2 pcs', kcal: 639, p: 56.0, c: 44.5, f: 24.5 },
+        ],
+      },
+      '2026-11-30': {
+        focus: 'PUSH STRENGTH',
+        workouts: [
+          { id: 'w-30-1', exercise: 'Barbell Bench Press', setNumber: 1, weightKg: 77.5, reps: 6 },
+          { id: 'w-30-2', exercise: 'Incline Dumbbell Press', setNumber: 1, weightKg: 15.0, reps: 10 },
+        ],
+        meals: [
+          { id: 'm-30-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
+          { id: 'm-30-2', slot: 'dinner', name: '2 Whole Eggs + 4 Egg Whites', qty: '6 eggs', kcal: 212, p: 27.0, c: 1.6, f: 10.4 },
+        ],
+      },
+      '2026-12-01': {
+        focus: 'PULL DAY',
+        workouts: [
+          { id: 'w-01-1', exercise: 'Barbell Bent-Over Row', setNumber: 1, weightKg: 60.0, reps: 10 },
+          { id: 'w-01-2', exercise: 'Lat Pulldown', setNumber: 1, weightKg: 60.0, reps: 10 },
+        ],
+        meals: [
+          { id: 'm-01-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
+          { id: 'm-01-2', slot: 'lunch', name: 'Moong Dal Khichdi + Curd', qty: '300 g', kcal: 490, p: 21.0, c: 78.0, f: 9.0 },
+        ],
+      },
+      '2026-12-02': {
+        focus: 'LEG HYPERTROPHY',
+        workouts: [
+          { id: 'w-02-1', exercise: 'Barbell Back Squat', setNumber: 1, weightKg: 80.0, reps: 8 },
+          { id: 'w-02-2', exercise: 'Walking Dumbbell Lunge', setNumber: 1, weightKg: 15.0, reps: 12 },
+        ],
+        meals: [
+          { id: 'm-02-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
+          { id: 'm-02-2', slot: 'dinner', name: 'Paneer Tikka Bowl', qty: '200 g', kcal: 560, p: 36.0, c: 18.0, f: 36.0 },
+        ],
+      },
+      '2026-12-03': {
+        focus: 'UPPER VOLUME',
+        workouts: [
+          { id: 'w-03-1', exercise: 'Dumbbell Shoulder Press', setNumber: 1, weightKg: 17.5, reps: 10 },
+          { id: 'w-03-2', exercise: 'Cable Chest Fly', setNumber: 1, weightKg: 15.0, reps: 12 },
+        ],
+        meals: [
+          { id: 'm-03-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
+          { id: 'm-03-2', slot: 'lunch', name: 'Toor Dal + Rice + 2 Chapatis', qty: '1 meal', kcal: 647, p: 24.7, c: 120.3, f: 6.9 },
+        ],
+      },
+      '2026-12-04': {
+        focus: 'DEADLIFT & ARMS',
+        workouts: [
+          { id: 'w-04-1', exercise: 'Conventional Deadlift', setNumber: 1, weightKg: 110.0, reps: 5 },
+          { id: 'w-04-2', exercise: 'Hammer Curl', setNumber: 1, weightKg: 15.0, reps: 10 },
+        ],
+        meals: [
+          { id: 'm-04-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
+          { id: 'm-04-2', slot: 'dinner', name: '3 Whole Egg Omelette + 2 Chapatis', qty: '1 plate', kcal: 436, p: 25.3, c: 41.2, f: 19.0 },
+        ],
+      },
+      '2026-12-05': {
+        focus: 'PULL & HYPERTROPHY',
+        workouts: [
+          { id: 'w-05-1', exercise: 'Weighted Pull-Ups', setNumber: 1, weightKg: 70.0, reps: 8 },
+          { id: 'w-05-2', exercise: 'Weighted Pull-Ups', setNumber: 2, weightKg: 70.0, reps: 8 },
+          { id: 'w-05-3', exercise: 'Chest-Supported Row', setNumber: 1, weightKg: 45.0, reps: 10 },
+          { id: 'w-05-4', exercise: 'Face Pulls', setNumber: 1, weightKg: 20.0, reps: 15 },
+        ],
+        meals: [
+          { id: 'm-05-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
+          { id: 'm-05-2', slot: 'lunch', name: 'Rajma Chawal + 2 Chapatis', qty: '1 plate', kcal: 720, p: 28.0, c: 118.0, f: 14.0 },
+          { id: 'm-05-3', slot: 'dinner', name: 'Paneer Bhurji + 3 Egg Whites', qty: '220 g', kcal: 701, p: 58.7, c: 56.8, f: 19.6 },
+        ],
+      },
+      '2026-12-06': {
+        focus: 'UPPER PUSH DAY',
+        workouts: INITIAL_TODAY_WORKOUTS(),
+        meals: INITIAL_TODAY_MEALS(),
+      },
+    },
     needsReview: [],
   };
 
@@ -421,8 +548,19 @@
     }
   }
 
-  function calcTotals() {
-    return state.meals.reduce(
+  function getDayMeta(iso) {
+    return HISTORY_DAYS.find((d) => d.iso === iso) || HISTORY_DAYS[HISTORY_DAYS.length - 1];
+  }
+
+  function getDayRecord(iso = state.selectedDate) {
+    if (!state.logsByDate[iso]) {
+      state.logsByDate[iso] = { focus: 'REST DAY', workouts: [], meals: [] };
+    }
+    return state.logsByDate[iso];
+  }
+
+  function calcTotals(iso = state.selectedDate) {
+    return getDayRecord(iso).meals.reduce(
       (acc, m) => ({
         kcal: acc.kcal + Number(m.kcal),
         p: acc.p + Number(m.p),
@@ -433,8 +571,138 @@
     );
   }
 
+  function calcVolume(iso = state.selectedDate) {
+    return getDayRecord(iso).workouts.reduce((sum, w) => sum + w.weightKg * w.reps, 0);
+  }
+
+  function stepDate(delta) {
+    const idx = HISTORY_DAYS.findIndex((d) => d.iso === state.selectedDate);
+    const next = idx + delta;
+    if (next >= 0 && next < HISTORY_DAYS.length) {
+      state.selectedDate = HISTORY_DAYS[next].iso;
+      renderPhone();
+    }
+  }
+
+  function openHistoryCalendarModal() {
+    let pickerIso = state.selectedDate;
+    openSheet((panel) => {
+      const topRow = makeEl('div', 'm-row-between');
+      const title = makeEl('h3', 'panel-title', 'History Calendar');
+      title.id = 'sheetTitle';
+      topRow.appendChild(title);
+      topRow.appendChild(makeEl('span', 'pill pill-silver', 'DRIFT SQLITE'));
+      panel.appendChild(topRow);
+
+      const renderCalendarBody = () => {
+        while (panel.children.length > 1) panel.removeChild(panel.lastChild);
+
+        const chips = makeEl('div', 'history-chips');
+        for (const [iso, lbl] of [
+          ['2026-12-06', 'TODAY • DEC 6'],
+          ['2026-12-05', 'YESTERDAY'],
+          ['2026-11-29', '1W AGO • NOV 29'],
+        ]) {
+          const btn = makeEl('button', `pill ${pickerIso === iso ? 'pill-gold' : 'pill-silver'}`, lbl);
+          btn.type = 'button';
+          btn.onclick = () => {
+            pickerIso = iso;
+            renderCalendarBody();
+          };
+          chips.appendChild(btn);
+        }
+        panel.appendChild(chips);
+
+        const calCard = makeEl('div', 'history-cal-card');
+        calCard.appendChild(makeEl('span', 'eyebrow-date', 'NOV 23 – DEC 6, 2026 • GOLD DOT = LOGGED'));
+
+        const grid = makeEl('div', 'history-cal-grid');
+        for (const dow of ['M', 'T', 'W', 'T', 'F', 'S', 'S']) {
+          grid.appendChild(makeEl('div', 'history-dow', dow));
+        }
+        for (const day of HISTORY_DAYS) {
+          const rec = getDayRecord(day.iso);
+          const hasLogs = rec.workouts.length > 0 || rec.meals.length > 0;
+          const cell = makeEl('button', `cal-day-btn ${pickerIso === day.iso ? 'active' : ''} ${hasLogs ? '' : 'rest'}`);
+          cell.type = 'button';
+          cell.title = `${day.header} (${rec.workouts.length} sets, ${rec.meals.length} meals)`;
+          cell.appendChild(makeEl('span', '', day.dayNum));
+          if (hasLogs) cell.appendChild(makeEl('span', 'cal-dot'));
+          cell.onclick = () => {
+            pickerIso = day.iso;
+            renderCalendarBody();
+          };
+          grid.appendChild(cell);
+        }
+        calCard.appendChild(grid);
+        panel.appendChild(calCard);
+
+        const preview = makeEl('div', 'cal-preview-box');
+        const pMeta = getDayMeta(pickerIso);
+        const pRec = getDayRecord(pickerIso);
+        const pTot = calcTotals(pickerIso);
+        const pVol = Math.round(calcVolume(pickerIso));
+        preview.appendChild(makeEl('span', 'eyebrow-date gold', `${pMeta.header} • ${pRec.focus}`));
+        preview.appendChild(
+          makeEl(
+            'div',
+            'tabular',
+            `${pRec.workouts.length} sets (${pVol.toLocaleString()} kg) • ${Math.round(pTot.kcal).toLocaleString()} kcal • ${pTot.p.toFixed(0)}g P`
+          )
+        );
+        panel.appendChild(preview);
+
+        const actions = makeEl('div', 'kpi-two-col');
+        const cancel = makeEl('button', 'btn-sturdy', 'Close');
+        cancel.type = 'button';
+        cancel.onclick = closeSheet;
+        const apply = makeEl('button', 'btn-sturdy btn-chalk', `Open ${pMeta.pill}`);
+        apply.type = 'button';
+        apply.onclick = () => {
+          state.selectedDate = pickerIso;
+          closeSheet();
+          renderPhone();
+        };
+        actions.appendChild(cancel);
+        actions.appendChild(apply);
+        panel.appendChild(actions);
+      };
+
+      renderCalendarBody();
+    });
+  }
+
+  function makeDateStepper() {
+    const idx = HISTORY_DAYS.findIndex((d) => d.iso === state.selectedDate);
+    const meta = getDayMeta(state.selectedDate);
+    const wrap = makeEl('div', 'date-stepper');
+
+    const prev = makeEl('button', 'date-step-btn', '‹');
+    prev.type = 'button';
+    prev.title = 'Previous Day';
+    prev.disabled = idx <= 0;
+    prev.onclick = () => stepDate(-1);
+
+    const mid = makeEl('button', 'date-picker-btn', `${meta.pill} ▾`);
+    mid.type = 'button';
+    mid.title = 'Open persisted date history calendar';
+    mid.onclick = openHistoryCalendarModal;
+
+    const next = makeEl('button', 'date-step-btn', '›');
+    next.type = 'button';
+    next.title = 'Next Day';
+    next.disabled = idx >= HISTORY_DAYS.length - 1;
+    next.onclick = () => stepDate(1);
+
+    wrap.appendChild(prev);
+    wrap.appendChild(mid);
+    wrap.appendChild(next);
+    return wrap;
+  }
+
   function parseSimulatedGemma(rawEntry) {
     const raw = rawEntry.raw_text.toLowerCase();
+    const todayRec = getDayRecord(TODAY_ISO);
     if (raw.includes('panir burji')) {
       state.needsReview.push({
         id: `rev-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
@@ -450,10 +718,10 @@
     }
 
     if (raw.includes('incline dumbell press')) {
-      state.workouts.push({
+      todayRec.workouts.push({
         id: `w-${Date.now()}`,
         exercise: 'Incline Dumbbell Press',
-        setNumber: state.workouts.filter((w) => w.exercise === 'Incline Dumbbell Press').length + 1,
+        setNumber: todayRec.workouts.filter((w) => w.exercise === 'Incline Dumbbell Press').length + 1,
         weightKg: 10.0,
         reps: 12,
       });
@@ -461,7 +729,7 @@
     }
 
     if (raw.includes('barbel bench press')) {
-      state.workouts.push({
+      todayRec.workouts.push({
         id: `w-${Date.now()}`,
         exercise: 'Barbell Bench Press',
         setNumber: 2,
@@ -473,7 +741,7 @@
 
     const shakeStaple = state.staples.find((s) => raw.includes(s.trigger.toLowerCase()));
     if (raw.includes('my protein shake') && shakeStaple) {
-      state.meals.push({
+      todayRec.meals.push({
         id: `m-${Date.now()}`,
         slot: 'breakfast',
         name: 'My Protein Shake (Staple)',
@@ -492,7 +760,7 @@
       const cp = chapati ? chapati.p * 2 : 6.4;
       const cc = chapati ? chapati.c * 2 : 40.0;
       const cf = chapati ? chapati.f * 2 : 4.0;
-      state.meals.push(
+      todayRec.meals.push(
         { id: `m-${Date.now()}-1`, slot: 'lunch', name: 'Toor Dal (cooked)', qty: '200 g', kcal: 232, p: 14.2, c: 38.0, f: 2.4 },
         { id: `m-${Date.now()}-2`, slot: 'lunch', name: 'Cooked White Rice', qty: '150 g', kcal: 195, p: 4.1, c: 42.3, f: 0.5 },
         { id: `m-${Date.now()}-3`, slot: 'lunch', name: 'Home Chapati (Staple)', qty: '2 pcs', kcal: ck, p: cp, c: cc, f: cf }
@@ -501,14 +769,14 @@
     }
 
     if (raw.includes('whole egg omelet')) {
-      state.meals.push(
+      todayRec.meals.push(
         { id: `m-${Date.now()}-e1`, slot: 'dinner', name: 'Whole Egg Omelette', qty: '2 eggs', kcal: 144, p: 12.6, c: 0.8, f: 10.0 },
         { id: `m-${Date.now()}-e2`, slot: 'dinner', name: 'Boiled Egg Whites', qty: '3 whites', kcal: 51, p: 10.8, c: 0.6, f: 0.3 }
       );
       return;
     }
 
-    state.meals.push({
+    todayRec.meals.push({
       id: `m-${Date.now()}`,
       slot: 'snacks',
       name: rawEntry.raw_text,
@@ -523,6 +791,7 @@
   function runSyncNow() {
     if (state.syncing || !state.powerOn) return;
     if (state.flashQueue.length === 0) {
+      state.selectedDate = TODAY_ISO;
       state.lastSyncLabel = 'Synced just now (0 new)';
       renderPhone();
       return;
@@ -536,6 +805,7 @@
         parseSimulatedGemma(entry);
       }
       state.todayHasLogs = true;
+      state.selectedDate = TODAY_ISO;
       el.dayStateBtn.textContent = 'Day State: Today Has Logs';
       state.syncing = false;
       state.lastSyncLabel = `Synced ${batch.length} log(s) just now`;
@@ -704,7 +974,7 @@
       save.onclick = () => {
         const vals = Object.fromEntries(fields.map(([k, inp]) => [k, Number(inp.value) || 0]));
         if (isReview) {
-          state.meals.push({
+          getDayRecord(TODAY_ISO).meals.push({
             id: `m-${Date.now()}`,
             slot: slotSelect.value,
             name: nameInput.value.trim() || item.suggestedName,
@@ -713,6 +983,7 @@
           });
           state.needsReview = state.needsReview.filter((r) => r.id !== item.id);
           state.todayHasLogs = true;
+          state.selectedDate = TODAY_ISO;
         } else {
           item.name = nameInput.value.trim() || item.name;
           item.slot = slotSelect.value;
@@ -780,48 +1051,99 @@
     renderFooter();
     clearNode(el.phoneViewport);
 
-    const hasToday = state.todayHasLogs && (state.workouts.length > 0 || state.meals.length > 0);
-    const todayTotals = calcTotals();
-    const todayVol = state.workouts.reduce((sum, w) => sum + w.weightKg * w.reps, 0);
+    const isToday = state.selectedDate === TODAY_ISO;
+    const selectedMeta = getDayMeta(state.selectedDate);
+    const activeRec = getDayRecord(state.selectedDate);
+    const activeTotals = calcTotals(state.selectedDate);
+    const activeVol = calcVolume(state.selectedDate);
 
-    const displayStats = hasToday
-      ? {
-          isPrevFallback: false,
-          eyebrow: 'SUNDAY, DEC 6',
-          heroLabel: "TODAY'S PROGRESS",
-          heroTitle: 'UPPER PUSH DAY',
-          heroSub: `${state.workouts.length} sets • ${Math.round(todayTotals.kcal)} kcal • ${todayTotals.p.toFixed(0)}g P`,
-          volumeKg: Math.round(todayVol),
-          sets: state.workouts.length,
-          kcal: Math.round(todayTotals.kcal),
-          proteinG: todayTotals.p,
-        }
-      : {
-          isPrevFallback: true,
-          eyebrow: 'SUNDAY, DEC 6 • NO LOGS TODAY',
-          heroLabel: "YESTERDAY'S PROGRESS (DEC 5)",
-          heroTitle: state.previousDaySummary.focus,
-          heroSub: `${state.previousDaySummary.setsCount} sets • ${state.previousDaySummary.kcal} kcal • ${state.previousDaySummary.proteinG}g P`,
-          volumeKg: state.previousDaySummary.volumeKg,
-          sets: state.previousDaySummary.setsCount,
-          kcal: state.previousDaySummary.kcal,
-          proteinG: state.previousDaySummary.proteinG,
-        };
+    const todayRec = getDayRecord(TODAY_ISO);
+    const hasToday = state.todayHasLogs && (todayRec.workouts.length > 0 || todayRec.meals.length > 0);
+    const prevRec = getDayRecord('2026-12-05');
+    const prevTotals = calcTotals('2026-12-05');
+    const prevVol = calcVolume('2026-12-05');
+
+    let displayStats;
+    if (!isToday) {
+      displayStats = {
+        isPrevFallback: false,
+        isHistorical: true,
+        eyebrow: `${selectedMeta.header} • STORED`,
+        heroLabel: selectedMeta.iso === '2026-11-29' ? '1 WEEK AGO • NOV 29' : selectedMeta.pill,
+        heroTitle: activeRec.focus,
+        heroSub: `${activeRec.workouts.length} sets • ${Math.round(activeTotals.kcal)} kcal • ${activeTotals.p.toFixed(0)}g P`,
+        volumeKg: Math.round(activeVol),
+        sets: activeRec.workouts.length,
+        kcal: Math.round(activeTotals.kcal),
+        proteinG: activeTotals.p,
+        dayNote: 'Persisted locally',
+      };
+    } else if (hasToday) {
+      displayStats = {
+        isPrevFallback: false,
+        isHistorical: false,
+        eyebrow: 'SUNDAY, DEC 6',
+        heroLabel: "TODAY'S PROGRESS",
+        heroTitle: activeRec.focus,
+        heroSub: `${activeRec.workouts.length} sets • ${Math.round(activeTotals.kcal)} kcal • ${activeTotals.p.toFixed(0)}g P`,
+        volumeKg: Math.round(activeVol),
+        sets: activeRec.workouts.length,
+        kcal: Math.round(activeTotals.kcal),
+        proteinG: activeTotals.p,
+        dayNote: 'Today',
+      };
+    } else {
+      displayStats = {
+        isPrevFallback: true,
+        isHistorical: false,
+        eyebrow: 'SUNDAY, DEC 6 • NO LOGS TODAY',
+        heroLabel: "YESTERDAY'S PROGRESS (DEC 5)",
+        heroTitle: prevRec.focus,
+        heroSub: `${prevRec.workouts.length} sets • ${Math.round(prevTotals.kcal)} kcal • ${prevTotals.p.toFixed(0)}g P`,
+        volumeKg: Math.round(prevVol),
+        sets: prevRec.workouts.length,
+        kcal: Math.round(prevTotals.kcal),
+        proteinG: prevTotals.p,
+        dayNote: 'Yesterday',
+      };
+    }
 
     if (state.activeTab === 'home') {
       const hdr = makeEl('div', 'phone-header');
       const leftH = makeEl('div');
-      leftH.appendChild(makeEl('div', `eyebrow-date ${displayStats.isPrevFallback ? 'gold' : ''}`, displayStats.eyebrow));
+      const eb = makeEl('button', `eyebrow-date ${displayStats.isPrevFallback || displayStats.isHistorical ? 'gold' : ''}`, `${displayStats.eyebrow} ▾`);
+      eb.type = 'button';
+      eb.style.background = 'transparent';
+      eb.style.border = 'none';
+      eb.style.padding = '0';
+      eb.style.cursor = 'pointer';
+      eb.title = 'Tap to jump to any stored date';
+      eb.onclick = openHistoryCalendarModal;
+      leftH.appendChild(eb);
       leftH.appendChild(makeEl('h2', '', 'ANJANEYA'));
       hdr.appendChild(leftH);
 
+      const rightControls = makeEl('div');
+      rightControls.style.display = 'flex';
+      rightControls.style.alignItems = 'center';
+      rightControls.style.gap = '6px';
+      if (!isToday) {
+        const backToday = makeEl('button', 'pill pill-gold', 'TODAY');
+        backToday.type = 'button';
+        backToday.onclick = () => {
+          state.selectedDate = TODAY_ISO;
+          renderPhone();
+        };
+        rightControls.appendChild(backToday);
+      }
       const setupPill = makeEl('button', 'pill pill-silver', 'MODEL • BLE');
       setupPill.type = 'button';
       setupPill.onclick = () => {
         state.activeTab = 'settings';
         renderPhone();
       };
-      hdr.appendChild(setupPill);
+      rightControls.appendChild(setupPill);
+      hdr.appendChild(rightControls);
       el.phoneViewport.appendChild(hdr);
 
       // Hero Focus Card with user-supplied dumbbell row image
@@ -872,27 +1194,39 @@
         el.phoneViewport.appendChild(warn);
       }
 
-      // Weekly Consistency Dots
+      // Interactive Weekly Consistency Dots (tap any day to view its logs)
       const weekCard = makeEl('div', 'm-card');
       const wh = makeEl('div', 'm-row-between');
-      wh.appendChild(makeEl('span', 'eyebrow-date', 'THIS WEEK'));
-      wh.appendChild(makeEl('span', 'eyebrow-date gold', hasToday ? '6 / 7 ACTIVE' : '5 / 7 ACTIVE'));
+      wh.appendChild(makeEl('span', 'eyebrow-date', 'THIS WEEK (TAP DAY OR HISTORY)'));
+      const weekHistoryBtn = makeEl('button', 'eyebrow-date gold', 'CALENDAR ▾');
+      weekHistoryBtn.type = 'button';
+      weekHistoryBtn.style.background = 'transparent';
+      weekHistoryBtn.style.border = 'none';
+      weekHistoryBtn.style.padding = '0';
+      weekHistoryBtn.style.cursor = 'pointer';
+      weekHistoryBtn.onclick = openHistoryCalendarModal;
+      wh.appendChild(weekHistoryBtn);
       weekCard.appendChild(wh);
       const dots = makeEl('div', 'week-dots');
-      const week = [
-        ['M', true, false],
-        ['T', true, false],
-        ['W', true, false],
-        ['T', true, false],
-        ['F', true, false],
-        ['S', true, false],
-        ['S', hasToday, true],
-      ];
-      for (const [d, done, isToday] of week) {
-        const col = makeEl('div', 'week-day');
-        col.appendChild(makeEl('span', '', d));
-        const dot = makeEl('div', `week-dot ${done ? 'done' : ''} ${isToday && !done ? 'today-ring' : ''}`, done ? '✓' : '');
+      const thisWeekDates = HISTORY_DAYS.slice(7); // Nov 30 - Dec 6
+      for (const wd of thisWeekDates) {
+        const rec = getDayRecord(wd.iso);
+        const done = rec.workouts.length > 0 || rec.meals.length > 0;
+        const isSel = state.selectedDate === wd.iso;
+        const col = makeEl('button', 'week-day');
+        col.type = 'button';
+        col.title = `View ${wd.header}`;
+        col.appendChild(makeEl('span', '', wd.dowShort[0]));
+        const dot = makeEl(
+          'div',
+          `week-dot ${done ? 'done' : ''} ${wd.iso === TODAY_ISO && !done ? 'today-ring' : ''} ${isSel ? 'selected-day' : ''}`,
+          done ? '✓' : ''
+        );
         col.appendChild(dot);
+        col.onclick = () => {
+          state.selectedDate = wd.iso;
+          renderPhone();
+        };
         dots.appendChild(col);
       }
       weekCard.appendChild(dots);
@@ -901,7 +1235,7 @@
       // 2x2 Bento Grid
       const grid = makeEl('div', 'kpi-two-col');
       for (const [label, value, note, gold] of [
-        ['VOLUME', `${displayStats.volumeKg.toLocaleString()} kg`, displayStats.isPrevFallback ? 'Yesterday' : 'Today', false],
+        ['VOLUME', `${displayStats.volumeKg.toLocaleString()} kg`, displayStats.dayNote, false],
         ['SETS LOGGED', `${displayStats.sets}`, `${state.flashQueue.length} queued on Pi`, false],
         ['CALORIES', `${displayStats.kcal.toLocaleString()}`, 'Deterministic sum', false],
         ['PROTEIN GOAL', `${displayStats.proteinG.toFixed(0)}g / 150g`, `${Math.round((displayStats.proteinG / 150) * 100)}% hit`, true],
@@ -918,7 +1252,7 @@
     } else if (state.activeTab === 'workouts') {
       const hdr = makeEl('div', 'phone-header');
       hdr.appendChild(makeEl('h2', '', 'WORKOUTS'));
-      hdr.appendChild(makeEl('span', 'pill pill-gold', state.todayHasLogs ? 'TODAY • DEC 6' : 'NO LOGS TODAY'));
+      hdr.appendChild(makeDateStepper());
       el.phoneViewport.appendChild(hdr);
 
       const banner = makeEl('div', 'workout-banner');
@@ -928,11 +1262,11 @@
       banner.appendChild(bImg);
       banner.appendChild(makeEl('div', 'workout-banner-scrim'));
       const stats = makeEl('div', 'workout-banner-stats');
-      const totalReps = state.workouts.reduce((s, w) => s + w.reps, 0);
+      const totalReps = activeRec.workouts.reduce((s, w) => s + w.reps, 0);
       for (const [k, v, g] of [
-        ['SETS', String(state.workouts.length), false],
+        ['SETS', String(activeRec.workouts.length), false],
         ['REPS', String(totalReps), false],
-        ['VOLUME', `${Math.round(todayVol).toLocaleString()} kg`, true],
+        ['VOLUME', `${Math.round(activeVol).toLocaleString()} kg`, true],
       ]) {
         const col = makeEl('div');
         col.appendChild(makeEl('div', 'eyebrow-date', k));
@@ -942,15 +1276,23 @@
       banner.appendChild(stats);
       el.phoneViewport.appendChild(banner);
 
-      if (state.workouts.length === 0) {
+      if (activeRec.workouts.length === 0) {
         const empty = makeEl('div', 'm-card');
-        empty.appendChild(makeEl('strong', '', 'No sets synced today yet'));
-        empty.appendChild(makeEl('div', 'panel-sub', 'Press & hold on handheld, then tap SYNC in the bottom dock.'));
+        empty.appendChild(makeEl('strong', '', isToday ? 'No sets synced today yet' : `No sets logged on ${selectedMeta.pill}`));
+        empty.appendChild(
+          makeEl(
+            'div',
+            'panel-sub',
+            isToday
+              ? 'Press & hold on handheld, then tap SYNC — or use ‹ to view previous dates.'
+              : 'Use ‹ or › above, or tap the date pill to open the History Calendar.'
+          )
+        );
         el.phoneViewport.appendChild(empty);
       }
 
       const grouped = new Map();
-      for (const w of state.workouts) {
+      for (const w of activeRec.workouts) {
         if (!grouped.has(w.exercise)) grouped.set(w.exercise, []);
         grouped.get(w.exercise).push(w);
       }
@@ -975,18 +1317,27 @@
     } else if (state.activeTab === 'meals') {
       const hdr = makeEl('div', 'phone-header');
       hdr.appendChild(makeEl('h2', '', 'MEALS & MACROS'));
-      hdr.appendChild(makeEl('span', 'pill pill-silver', 'DETERMINISTIC'));
+      hdr.appendChild(makeDateStepper());
       el.phoneViewport.appendChild(hdr);
 
       const sumCard = makeEl('div', 'm-card');
-      sumCard.appendChild(makeEl('span', 'eyebrow-date', 'DAILY TOTALS'));
-      sumCard.appendChild(makeEl('div', 'kpi-num', `${Math.round(todayTotals.kcal).toLocaleString()} kcal`));
+      sumCard.appendChild(makeEl('span', 'eyebrow-date', `DAILY TOTALS • ${isToday ? 'DETERMINISTIC' : selectedMeta.pill}`));
+      sumCard.appendChild(makeEl('div', 'kpi-num', `${Math.round(activeTotals.kcal).toLocaleString()} kcal`));
       const row = makeEl('div', 'm-row-between tabular');
-      row.appendChild(makeEl('span', 'kpi-gold', `Protein: ${todayTotals.p.toFixed(1)}g`));
-      row.appendChild(makeEl('span', '', `Carbs: ${todayTotals.c.toFixed(1)}g`));
-      row.appendChild(makeEl('span', '', `Fat: ${todayTotals.f.toFixed(1)}g`));
+      row.appendChild(makeEl('span', 'kpi-gold', `Protein: ${activeTotals.p.toFixed(1)}g`));
+      row.appendChild(makeEl('span', '', `Carbs: ${activeTotals.c.toFixed(1)}g`));
+      row.appendChild(makeEl('span', '', `Fat: ${activeTotals.f.toFixed(1)}g`));
       sumCard.appendChild(row);
       el.phoneViewport.appendChild(sumCard);
+
+      if (activeRec.meals.length === 0) {
+        const empty = makeEl('div', 'm-card');
+        empty.appendChild(makeEl('strong', '', isToday ? 'No meals synced today yet' : `No meals logged on ${selectedMeta.pill}`));
+        empty.appendChild(
+          makeEl('div', 'panel-sub', 'Use ‹ or tap the date pill above to browse stored days (e.g. Nov 29).')
+        );
+        el.phoneViewport.appendChild(empty);
+      }
 
       const slotThumbs = {
         breakfast: ['assets/img/photo-f83080862-960.jpg', 'Oatmeal breakfast bowl'],
@@ -996,7 +1347,7 @@
       };
 
       for (const slot of ['breakfast', 'lunch', 'dinner', 'snacks']) {
-        const items = state.meals.filter((m) => m.slot === slot);
+        const items = activeRec.meals.filter((m) => m.slot === slot);
         if (items.length === 0) continue;
         const slotSum = items.reduce((a, b) => ({ kcal: a.kcal + b.kcal, p: a.p + b.p }), { kcal: 0, p: 0 });
         const card = makeEl('div', 'm-card');
@@ -1114,24 +1465,17 @@
   });
 
   el.dayStateBtn.addEventListener('click', () => {
+    state.selectedDate = TODAY_ISO;
+    const todayRec = getDayRecord(TODAY_ISO);
     if (state.todayHasLogs) {
       state.todayHasLogs = false;
-      state.workouts = [];
-      state.meals = [];
+      todayRec.workouts = [];
+      todayRec.meals = [];
       el.dayStateBtn.textContent = 'Day State: Empty (Prev Day)';
     } else {
       state.todayHasLogs = true;
-      state.workouts = [
-        { id: 'w-1', exercise: 'Incline Dumbbell Press', setNumber: 1, weightKg: 10.0, reps: 12 },
-        { id: 'w-2', exercise: 'Incline Dumbbell Press', setNumber: 2, weightKg: 12.5, reps: 10 },
-        { id: 'w-3', exercise: 'Barbell Back Squat', setNumber: 1, weightKg: 80.0, reps: 6 },
-      ];
-      state.meals = [
-        { id: 'm-1', slot: 'breakfast', name: 'My Protein Shake (Staple)', qty: '1 serving', kcal: 759, p: 55.3, c: 60.2, f: 34.4 },
-        { id: 'm-2', slot: 'lunch', name: 'Toor Dal (cooked)', qty: '200 g', kcal: 232, p: 14.2, c: 38.0, f: 2.4 },
-        { id: 'm-3', slot: 'lunch', name: 'Cooked White Rice', qty: '150 g', kcal: 195, p: 4.1, c: 42.3, f: 0.5 },
-        { id: 'm-4', slot: 'lunch', name: 'Home Chapati (Staple)', qty: '2 pcs', kcal: 220, p: 6.4, c: 40.0, f: 4.0 },
-      ];
+      todayRec.workouts = INITIAL_TODAY_WORKOUTS();
+      todayRec.meals = INITIAL_TODAY_MEALS();
       el.dayStateBtn.textContent = 'Day State: Today Has Logs';
     }
     renderPhone();
