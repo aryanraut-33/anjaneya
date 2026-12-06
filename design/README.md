@@ -1,6 +1,6 @@
-# Anjaneya UI/UX & Prototypes (`M1`)
+# Anjaneya UI/UX & Prototypes
 
-This directory will hold:
-- Figma reference (`Anjaneya MVP Design`) covering Android AMOLED dark screens and `128×64` monochrome OLED state frames.
-- `ui-spec.md`: Design tokens, spacing, typography, and OLED layout rules.
-- `prototype/index.html`: Interactive HTML/CSS simulator for tactile button + OLED + mobile sync flows.
+- [figma-links.md](file:///Users/aryan/anjaneya/design/figma-links.md): `Anjaneya MVP Design` file (`yBtGXdG3UlgFTk4T3OHPM9`) with AMOLED dark variables, `128×64` monochrome OLED state frames, and `390×844` Android Companion screens.
+- [tokens.json](file:///Users/aryan/anjaneya/design/tokens.json): W3C 3-layer design tokens (`primitive` → `semantic` → `component`).
+- [ui-spec.md](file:///Users/aryan/anjaneya/design/ui-spec.md): Visual ergonomics, OLED states, and Android screen specs.
+- `prototype/`: Interactive HTML/CSS/JS simulator (`index.html`, `tokens.css`, `styles.css`, `app.js`) linking the handheld OLED state machine with the Moto G54 5G companion views.

@@ -1,6 +1,6 @@
 # Anjaneya MVP (`v1.0`) — Iterative Implementation Plan
 
-> **Status**: Approved (Executing Milestone 0)  
+> **Status**: Approved (Milestone 1 Complete — Awaiting Gate 1 Sign-Off)  
 > **Derived From**: [product-requirements.md](file:///Users/aryan/anjaneya/docs/product-requirements.md), [architecture.md](file:///Users/aryan/anjaneya/docs/architecture.md), [user-flows.md](file:///Users/aryan/anjaneya/docs/user-flows.md), [market-research.md](file:///Users/aryan/anjaneya/docs/market-research.md), and [AGENTS.md](file:///Users/aryan/anjaneya/AGENTS.md)  
 > **Testing Companion**: [testing-strategy.md](file:///Users/aryan/anjaneya/docs/testing-strategy.md)  
 > **Visual References**: ExcaliFlow [System Architecture](http://127.0.0.1:50427/?diagram=anjaneya-system-arch) and [User Flow & State Transitions](http://127.0.0.1:50427/?diagram=anjaneya-user-flow)
