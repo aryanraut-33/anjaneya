@@ -1,15 +1,15 @@
 {
-  "note": "Vetted CC BY / CC BY-SA open-source imagery via Wikimedia Commons for Anjaneya v1.0 UI & prototypes.",
+  "note": "Custom user-supplied assets + vetted CC BY / CC BY-SA open-source imagery via Wikimedia Commons for Anjaneya v1.0.",
   "photos": [
     {
-      "file": "photo-f104918371-500.jpg",
-      "id": "f104918371",
-      "alt": "Strength athlete pressing dumbbell overhead in monochrome",
-      "by": "Kiet Le",
-      "licence": "CC BY 2.0",
-      "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
-      "page": "https://commons.wikimedia.org/wiki/File:HIIT_Workout.jpg",
-      "source": "Wikimedia Commons"
+      "file": "home-hero.jpg",
+      "alt": "Athlete performing single-arm dumbbell row on dark gym floor",
+      "source": "User-provided"
+    },
+    {
+      "file": "splash-anjaneya.jpg",
+      "alt": "Monochrome etched meditating Anjaneya emblem",
+      "source": "User-provided (cropped clean)"
     },
     {
       "file": "photo-f19387212-960.jpg",
