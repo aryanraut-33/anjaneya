@@ -35,3 +35,6 @@ def test_benchmark_20_phrases_corpus_is_valid() -> None:
     assert workout_count == 10
     assert diet_count == 10
     assert len(corpus["seeded_personal_staples"]) >= 1
+
+    mobile_copy = REPO_ROOT / "mobile" / "assets" / "corpus" / "benchmark_20_phrases.json"
+    assert mobile_copy.read_text(encoding="utf-8") == corpus_path.read_text(encoding="utf-8")
