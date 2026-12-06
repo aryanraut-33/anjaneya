@@ -758,6 +758,46 @@ button.week-day {
   gap: 3px;
 }
 
+.date-rail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.date-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.date-rail .pill {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 4px 10px;
+}
+
+.macro-prog-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.macro-prog-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-structural);
+  overflow: hidden;
+}
+
+.macro-prog-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-gold);
+}
+
 .kpi-two-col {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

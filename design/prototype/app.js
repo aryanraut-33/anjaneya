@@ -672,6 +672,31 @@
     });
   }
 
+  function makeHistoryRail() {
+    const rail = makeEl('div', 'date-rail');
+    const quickDates = [
+      ['2026-12-06', 'TODAY • DEC 6'],
+      ['2026-12-05', 'YEST • DEC 5'],
+      ['2026-12-04', 'DEC 4'],
+      ['2026-12-03', 'DEC 3'],
+      ['2026-11-29', '1W AGO • NOV 29'],
+    ];
+    for (const [iso, lbl] of quickDates) {
+      const btn = makeEl('button', `pill ${state.selectedDate === iso ? 'pill-gold' : 'pill-silver'}`, lbl);
+      btn.type = 'button';
+      btn.onclick = () => {
+        state.selectedDate = iso;
+        renderPhone();
+      };
+      rail.appendChild(btn);
+    }
+    const more = makeEl('button', 'pill pill-silver', 'ALL DATES ▾');
+    more.type = 'button';
+    more.onclick = openHistoryCalendarModal;
+    rail.appendChild(more);
+    return rail;
+  }
+
   function makeDateStepper() {
     const idx = HISTORY_DAYS.findIndex((d) => d.iso === state.selectedDate);
     const meta = getDayMeta(state.selectedDate);
@@ -1254,6 +1279,7 @@
       hdr.appendChild(makeEl('h2', '', 'WORKOUTS'));
       hdr.appendChild(makeDateStepper());
       el.phoneViewport.appendChild(hdr);
+      el.phoneViewport.appendChild(makeHistoryRail());
 
       const banner = makeEl('div', 'workout-banner');
       const bImg = document.createElement('img');
@@ -1319,6 +1345,7 @@
       hdr.appendChild(makeEl('h2', '', 'MEALS & MACROS'));
       hdr.appendChild(makeDateStepper());
       el.phoneViewport.appendChild(hdr);
+      el.phoneViewport.appendChild(makeHistoryRail());
 
       const sumCard = makeEl('div', 'm-card');
       sumCard.appendChild(makeEl('span', 'eyebrow-date', `DAILY TOTALS • ${isToday ? 'DETERMINISTIC' : selectedMeta.pill}`));
@@ -1328,6 +1355,15 @@
       row.appendChild(makeEl('span', '', `Carbs: ${activeTotals.c.toFixed(1)}g`));
       row.appendChild(makeEl('span', '', `Fat: ${activeTotals.f.toFixed(1)}g`));
       sumCard.appendChild(row);
+      const pct = Math.min(100, Math.round((activeTotals.p / 150) * 100));
+      const pWrap = makeEl('div', 'macro-prog-wrap');
+      pWrap.appendChild(makeEl('span', 'eyebrow-date gold', `Protein Target: ${activeTotals.p.toFixed(0)}g / 150g (${pct}% hit)`));
+      const pTrack = makeEl('div', 'macro-prog-track');
+      const pFill = makeEl('div', 'macro-prog-fill');
+      pFill.style.width = `${pct}%`;
+      pTrack.appendChild(pFill);
+      pWrap.appendChild(pTrack);
+      sumCard.appendChild(pWrap);
       el.phoneViewport.appendChild(sumCard);
 
       if (activeRec.meals.length === 0) {
