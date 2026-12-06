@@ -14,7 +14,7 @@
 - **Subtle Open-Source Imagery (`design/prototype/assets/img/`)**:
   - Low-key grayscale/warm-tinted Wikimedia Commons photos blended into dark gradient masks inside hero/section banners (never loud stock clutter):
     - Home Focus Hero: Custom single-arm dumbbell row (`home-hero.jpg`)
-    - Splash Screen Emblem: Custom monochrome etched meditating Anjaneya artwork (`splash-anjaneya.jpg`)
+    - Splash Backgrounds & Wordmarks: `splash-bg-1.jpg` (Eclipse Halo), `splash-bg-2.jpg` (Summit Gada), `wordmark-1.png` (Slash), `wordmark-2.png` (Spear) — 4 A/B test permutations (`S1–S4`)
     - Workouts Header / Cards: Olympic barbell (`f19387212`) & cast-iron kettlebell (`f590288`)
     - Meals & Staples Cards: Oatmeal breakfast bowl (`f83080862`) & Indian dal in steel katori on black granite (`f40816254`)
 - **Typography & Tap Targets**: `Barlow Condensed` (`tabular-nums`) for lifts/macros/timers, `Barlow` for clean body text, `JetBrains Mono` for device telemetry/raw STT; all interactive surfaces `≥ 48dp` (`56dp` central Sync CTA).
@@ -28,10 +28,12 @@
 
 ## 3. Android Companion App (`390 × 844` Moto G54 5G)
 
-### Screen 0: Launch Splash Screen (`App Icon Tap`)
-- Centered gold-bordered `184×184` square emblem featuring the custom **meditating Anjaneya** monochrome etched artwork (`splash-anjaneya.jpg`).
-- Wordmark: **`ANJANEYA`** (`Barlow Condensed Bold`, tracked) + subtitle `"OFFLINE IRON & FUEL"`.
-- Thin bottom progress indicator (`#D4AF7A` fill on `#2A2826` track) while `drift` SQLite + `Gemma 4 E2B` warm check runs, transitioning into **Home**.
+### Screen 0: Launch Splash Screen (`App Icon Tap` — A/B Variants `S1–S4`)
+- Clean full-bleed monochrome background (`BG1` Eclipse Halo or `BG2` Summit Gada) + subtle gradient vignette + transparent metallic wordmark (`Font 1` Slash or `Font 2` Spear) + thin bottom `#D4AF7A` loader bar (zero center emblem, zero extra tagline text):
+  - **`S1`**: `BG1` (Eclipse Halo) + `Font 1` (Slash wordmark in lower mist)
+  - **`S2`**: `BG1` (Eclipse Halo) + `Font 2` (Spear wordmark in lower mist)
+  - **`S3`**: `BG2` (Summit Gada) + `Font 1` (Slash wordmark in upper storm sky)
+  - **`S4`**: `BG2` (Summit Gada) + `Font 2` (Spear wordmark in upper storm sky)
 
 ### Screen 1: Home (`Home` — renamed from `Sync`)
 - **Top Header**: Date label (`SUNDAY, DEC 6`) + `"ANJANEYA"` + subtle **`MODEL • BLE`** pill button on top-right (opens Device & Model Setup; **zero day/night sun toggle**).
