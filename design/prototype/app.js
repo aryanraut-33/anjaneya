@@ -162,7 +162,6 @@
     phoneViewport: document.getElementById('phoneViewport'),
     phoneLinkBadge: document.getElementById('phoneLinkBadge'),
     footerHost: document.getElementById('footerHost'),
-    navPickBtns: Array.from(document.querySelectorAll('.nav-pick-btn')),
     editSheet: document.getElementById('editSheet'),
     editSheetPanel: document.getElementById('editSheetPanel'),
   };
@@ -572,54 +571,15 @@
 
   function renderFooter() {
     clearNode(el.footerHost);
-    el.navPickBtns.forEach((b) => b.classList.toggle('active', b.dataset.nav === state.navVariant));
-
-    if (state.navVariant === 'A') {
-      const wrap = makeEl('div', 'nav-opt-a');
-      const cap = makeEl('div', 'capsule');
-      cap.appendChild(makeTabBtn('home', 'Home', ICONS.home));
-      cap.appendChild(makeTabBtn('workouts', 'Workouts', ICONS.workouts));
-      cap.appendChild(makeSyncCenterBtn(false));
-      cap.appendChild(makeTabBtn('meals', 'Meals', ICONS.meals));
-      cap.appendChild(makeTabBtn('staples', 'Staples', ICONS.staples));
-      wrap.appendChild(cap);
-      el.footerHost.appendChild(wrap);
-    } else if (state.navVariant === 'B') {
-      const wrap = makeEl('div', 'nav-opt-b');
-      const dock = makeEl('div', 'dock');
-      dock.appendChild(makeTabBtn('home', 'Home', ICONS.home));
-      dock.appendChild(makeTabBtn('workouts', 'Workouts', ICONS.workouts));
-      dock.appendChild(makeEl('div', ''));
-      dock.appendChild(makeTabBtn('meals', 'Meals', ICONS.meals));
-      dock.appendChild(makeTabBtn('staples', 'Staples', ICONS.staples));
-      const cradle = makeEl('div', 'medallion-cradle');
-      cradle.appendChild(makeSyncCenterBtn(false));
-      wrap.appendChild(dock);
-      wrap.appendChild(cradle);
-      el.footerHost.appendChild(wrap);
-    } else if (state.navVariant === 'C') {
-      const wrap = makeEl('div', 'nav-opt-c');
-      const wingL = makeEl('div', 'wing');
-      wingL.appendChild(makeTabBtn('home', 'Home', ICONS.home));
-      wingL.appendChild(makeTabBtn('workouts', 'Workouts', ICONS.workouts));
-      const wingR = makeEl('div', 'wing');
-      wingR.appendChild(makeTabBtn('meals', 'Meals', ICONS.meals));
-      wingR.appendChild(makeTabBtn('staples', 'Staples', ICONS.staples));
-      wrap.appendChild(wingL);
-      wrap.appendChild(wingR);
-      wrap.insertBefore(makeSyncCenterBtn(false), wingR);
-      el.footerHost.appendChild(wrap);
-    } else {
-      const wrap = makeEl('div', 'nav-opt-d');
-      const dock = makeEl('div', 'dock');
-      dock.appendChild(makeTabBtn('home', 'Home', ICONS.home));
-      dock.appendChild(makeTabBtn('workouts', 'Workouts', ICONS.workouts));
-      dock.appendChild(makeSyncCenterBtn(true));
-      dock.appendChild(makeTabBtn('meals', 'Meals', ICONS.meals));
-      dock.appendChild(makeTabBtn('staples', 'Staples', ICONS.staples));
-      wrap.appendChild(dock);
-      el.footerHost.appendChild(wrap);
-    }
+    const wrap = makeEl('div', 'nav-opt-a');
+    const cap = makeEl('div', 'capsule');
+    cap.appendChild(makeTabBtn('home', 'Home', ICONS.home));
+    cap.appendChild(makeTabBtn('workouts', 'Workouts', ICONS.workouts));
+    cap.appendChild(makeSyncCenterBtn(false));
+    cap.appendChild(makeTabBtn('meals', 'Meals', ICONS.meals));
+    cap.appendChild(makeTabBtn('staples', 'Staples', ICONS.staples));
+    wrap.appendChild(cap);
+    el.footerHost.appendChild(wrap);
   }
 
   function openSheet(renderFn) {
@@ -864,12 +824,12 @@
       hdr.appendChild(setupPill);
       el.phoneViewport.appendChild(hdr);
 
-      // Hero Focus Card with monochrome gym image
+      // Hero Focus Card with user-supplied dumbbell row image
       const hero = makeEl('div', 'hero-focus-card');
       const img = document.createElement('img');
       img.className = 'hero-bg-img';
-      img.src = 'assets/img/photo-f104918371-500.jpg';
-      img.alt = 'Strength athlete pressing dumbbell overhead';
+      img.src = 'assets/img/home-hero.jpg';
+      img.alt = 'Athlete performing single-arm dumbbell row on dark gym floor';
       hero.appendChild(img);
       hero.appendChild(makeEl('div', 'hero-bg-scrim'));
 
@@ -1175,13 +1135,6 @@
       el.dayStateBtn.textContent = 'Day State: Today Has Logs';
     }
     renderPhone();
-  });
-
-  el.navPickBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.navVariant = btn.dataset.nav;
-      renderFooter();
-    });
   });
 
   el.powerSwitchBtn.addEventListener('click', () => {
