@@ -1,80 +1,66 @@
-# Anjaneya UI/UX Specification (`v1.0`)
+# Anjaneya UI/UX Specification (`v1.1`)
 
-> **Aesthetic Direction**: Minimalist, sturdy, industrial-athletic AMOLED UI built for sweaty hands, harsh overhead gym lighting, and zero visual fluff.  
+> **Aesthetic Direction**: Minimalist, rugged chalk-white, burnished gold (`#D4AF7A`), and brushed silver (`#A3A3A8`) on true matte obsidian (`#0B0B0C`). Strictly dark-mode only (no day/night toggle, no bright blue or neon hues), informed by strength-first gym trackers (Ladder, MacroFactor, Hevy) and your attached reference mockup.  
 > **Token Source**: [tokens.json](file:///Users/aryan/anjaneya/design/tokens.json)
 
 ---
 
-## 1. Visual Ergonomics & Guardrails
-- **AMOLED Obsidian Canvas (`#0A0D12`)**: Zero eye strain, low battery draw on Moto G54 5G, high contrast against gym lighting.
-- **Machined Card Surfaces (`#141923` + `1.5px` `#263042` border, `10px` radius)**: Crisp, sturdy physical blocks instead of soft translucent gradients or nested cards.
-- **Typography**:
-  - `Barlow Condensed` (`600` / `700`) with `tabular-nums` for set weights, reps, calorie/macro KPIs, and countdowns.
-  - `Barlow` (`400` / `500` / `600`) for exercise names, meal items, and controls.
-  - `JetBrains Mono` for raw STT transcripts, BLE device IDs, and `128×64` OLED telemetry.
-- **Touch & Accessibility**:
-  - Minimum `48dp` interactive tap targets (`56dp` height on primary `"Sync Now"` CTA).
-  - Body contrast `≥ 4.5:1` (`#F8FAFC` and `#94A3B8` on `#141923`); vector icons only (`2px` stroke, zero emojis).
-  - Consistent semantic color coding:
-    - **Emerald (`#10B981`)**: Macros / Protein / Synced OK
-    - **Steel Sky (`#38BDF8`)**: Strength Workouts / Sets
-    - **Amber (`#F59E0B`)**: Pending Queue / Needs Review / Pre-Alert
+## 1. Visual Ergonomics & Imagery Philosophy
+- **Matte Obsidian Canvas (`#0B0B0C`) + Machined Iron Cards (`#141416`, `1.5px` `#2A2826` border)**: Eliminates harsh gym glare and frames typography and subtle imagery like knurled steel.
+- **Restrained Metallic Accents**:
+  - **Rugged Chalk White (`#F5F4F0`)**: Hero headlines, primary numerals, primary white-pill CTAs (`#F5F4F0` fill, `#0B0B0C` ink).
+  - **Burnished Gold (`#D4AF7A`)**: Central **Sync Now** navbar emphasis button, goal rings, active progress highlights, and Personal Staples tags.
+  - **Brushed Silver (`#A3A3A8` / `#D4D4D8`)**: Inactive icons, metadata, secondary macro bars, and workout tags.
+- **Subtle Open-Source Imagery (`design/prototype/assets/img/`)**:
+  - Low-key grayscale/warm-tinted Wikimedia Commons photos blended into dark gradient masks inside hero/section banners (never loud stock clutter):
+    - Home Focus Hero: Dumbbell overhead press (`f104918371`)
+    - Workouts Header / Cards: Olympic barbell (`f19387212`) & cast-iron kettlebell (`f590288`)
+    - Meals & Staples Cards: Oatmeal breakfast bowl (`f83080862`) & Indian dal in steel katori on black granite (`f40816254`)
+- **Typography & Tap Targets**: `Barlow Condensed` (`tabular-nums`) for lifts/macros/timers, `Barlow` for clean body text, `JetBrains Mono` for device telemetry/raw STT; all interactive surfaces `≥ 48dp` (`56dp` central Sync CTA).
 
 ---
 
 ## 2. Handheld `1.3" SH1106 OLED` (`128 × 64` Monochrome) States
-*(Note: No battery ADC in `v1.0`—status bar displays active session timer `PWR MM:SS` instead of `%`.)*
-
-| State | Top Bar (`y: 0..11`) | Primary Body (`y: 13..51`) | Footer / Action Hint (`y: 52..63`) |
-| :--- | :--- | :--- | :--- |
-| **`BOOT`** | *(blank)* | Centered bold `"ANJANEYA"` + progress bar | `"Loading STT..."` |
-| **`READY`** | `BLE:ADV` \| `Q:N` \| `00:14` | `"READY"` + `"2x: 75s  |  3x: 100s"` | Last snippet or `"Hold: Voice Log"` |
-| **`RECORDING`** | `REC` \| `Q:N` \| `00:14` | Large `"● 00:03"` + 10-bar live audio meter | `"Release to transcribe"` |
-| **`TRANSCRIPT`** | `SAVED #N` \| `Q:N` | 3–4 wrapped lines of raw STT text (`"incline dumbell press..."`) | `"Hold: New  •  1x: Ready"` *(8s timeout)* |
-| **`TIMER_SET_75`** | `SET REST` \| `Q:N` | Huge centered `75` → `01` (`tabular-nums`) + progress bar | `"Alerts: 15s / 5s left"` *(haptic @ 60s, 70s)* |
-| **`TIMER_EX_100`** | `EX REST` \| `Q:N` | Huge centered `100` → `01` + progress bar | `"Alerts: 20s / 10s left"` *(haptic @ 80s, 90s)* |
-| **`TIMER_ALARM`** | `REST DONE` \| `Q:N` | Inverted high-contrast block: `"GO!"` | `"1x click to silence"` *(10s auto-stop)* |
+*(Approved as-is — unchanged from `v1.0`: `BOOT`, `READY`, `RECORDING`, `TRANSCRIPT`, `TIMER_SET_75`, `TIMER_EX_100`, `TIMER_ALARM`, showing `PWR MM:SS` elapsed session time.)*
 
 ---
 
-## 3. Android Companion App (`390 × 844` Moto G54 5G) Screens
-Persistent **Bottom Navigation Bar** (`68dp`, 4 destinations): `Sync` | `Workouts` | `Meals` | `Staples` (Settings accessible via top-right gear icon on `Sync`).
+## 3. Android Companion App (`390 × 844` Moto G54 5G)
 
-### Screen 1: Sync & Today Hub (`Sync`)
-1. **Top Header**: `"ANJANEYA"` wordmark + `Settings` gear icon button (`48×48dp`).
-2. **Device Status & Sync Card**:
-   - Handheld badge: `"Anjaneya-Fit"` (`BLE Ready` / `Simulated Mode` pill) + last sync timestamp.
-   - Single prominent **`"Sync Now"`** (`56dp` emerald primary button) — shows live progress during BLE pull & `Gemma 4 E2B` batch parsing (`"Parsing 4/6 entries..."`).
-3. **Needs Review Alert Banner** *(visible when `llm_status == failed`)*: Amber `1.5px` bordered strip showing `"N entries need review"` → opens inline correction modal (`FR-12`).
-4. **Today's Snapshot Grid (2-column)**:
-   - Left (`#38BDF8` accent): **Workouts Today** (`Sets Logged`, `Volume kg`, top exercise).
-   - Right (`#10B981` accent): **Nutrition Today** (`kcal` + `Protein g` large KPI + `C / F` mini bars).
-5. **Recent Synced Activity Feed**: Compact chronological list of raw/parsed items with type pill (`WORKOUT` / `DIET` / `REVIEW`).
+### Screen 0: Launch Splash Screen (`App Icon Tap`)
+- Centered forged iron geometric **Anjaneya crest** (monogram `A` + barbell plate bevel in `#F5F4F0` & `#D4AF7A`).
+- Wordmark: **`ANJANEYA`** (`Barlow Condensed Bold`, tracked) + subtitle `"OFFLINE IRON & FUEL"`.
+- Thin bottom progress indicator (`#D4AF7A` fill on `#2A2826` track) while `drift` SQLite + `Gemma 4 E2B` warm check runs, transitioning into **Home**.
 
-### Screen 2: Today's Workouts (`Workouts`)
-1. **Session Date Selector**: `"Today"` pill + left/right day stepper (`48×48dp`).
-2. **Session KPI Strip**: Total Sets · Total Reps · Total Volume (`kg`).
-3. **Exercise Group Cards**:
-   - Exercise header (`"Incline Dumbbell Press"`, total sets badge).
-   - Sturdy tabular rows: `SET 1` | `10.0 kg` | `12 reps` | edit icon (`48×48dp`).
-4. **Tap-to-Edit Bottom Sheet (`FR-12`)**: Clean dark sheet editing `exercise_name`, `set_number`, `weight_kg`, `reps`, plus `"Raw STT transcript"` collapsible reference.
+### Screen 1: Home (`Home` — renamed from `Sync`)
+- **Top Header**: Date label (`SUNDAY, DEC 6`) + `"ANJANEYA"` + subtle **`MODEL • BLE`** pill button on top-right (opens Device & Model Setup; **zero day/night sun toggle**).
+- **Dynamic Progress Context Rule**:
+  - **When logs exist today**: Displays **`TODAY'S PROGRESS`** (sets, volume, kcal, protein/carbs/fat).
+  - **When 0 logs exist today**: Automatically displays **`YESTERDAY'S PROGRESS`** (with subtle `"PREVIOUS DAY • NO LOGS TODAY"` pill) so the dashboard never greets you with cold `0`s before your first set or breakfast.
+- **Hero Focus Card** (with monochrome dumbbell press photo masked on right side): Shows current focus (`"TODAY'S PROGRESS"` or `"YESTERDAY'S PROGRESS"`), queued handheld logs (`Q: N`), and a stark chalk-white pill **`VIEW WORKOUTS`** / **`LOG CHECK`** CTA.
+- **Weekly Consistency Strip**: Minimalist `M T W T F S S` monochrome circles (`#F5F4F0` checkmark filled on active days, `#D4AF7A` ring on today).
+- **2×2 Rugged Bento Metrics**: `VOLUME`, `SETS`, `CALORIES`, `PROTEIN %` (gold progress ring).
+- **Needs Review Strip** *(only if `llm_status == failed`)*: Copper-amber inline action card (`FR-12`).
 
-### Screen 3: Today's Meals & Macros (`Meals`)
-1. **Deterministic Daily Totals Card**: Large `kcal` readout + 3 sturdy horizontal progress bars for **Protein (`g`)**, **Carbs (`g`)**, and **Fat (`g`)** computed deterministically in Dart/SQL.
-2. **Meal Slot Sections** (`Breakfast`, `Lunch`, `Dinner`, `Snacks`):
-   - Slot header with deterministic subtotal (`kcal` + `P / C / F`).
-   - Item rows: `"Toor Dal (cooked)"`, `"200g"`, right-aligned `kcal` + `P/C/F`, tap row to edit.
-3. **Inline Meal Item Edit Sheet (`FR-12`)**: Edit item name, quantity label, meal slot selector (`Breakfast`/`Lunch`/`Dinner`/`Snacks`), and `kcal`/`P`/`C`/`F` fields; saves `is_edited = true` and recomputes totals immediately.
+### Screen 2: Workouts (`Workouts`)
+- Compact dark barbell hero banner (`photo-f19387212-960.jpg` darkened under `#0B0B0C` gradient) + KPI strip (`SETS`, `REPS`, `VOLUME kg`).
+- Exercise cards (`Incline Dumbbell Press`, `Barbell Back Squat`) with tabular set rows (`SET 1 | 10.0 kg | 12 reps`) + tap-to-edit sheet (`FR-12`).
+
+### Screen 3: Meals & Macros (`Meals`)
+- Deterministic daily totals card (`kcal`, `Protein`, `Carbs`, `Fat`) with gold/silver progress bars.
+- Meal slot cards (`Breakfast`, `Lunch`, `Dinner`, `Snacks`) accented with subtle oatmeal (`f83080862`) / black-granite dal (`f40816254`) thumbnails + tap-to-edit (`FR-12`).
 
 ### Screen 4: Personal Staples (`Staples` — `FR-11`)
-1. **Header + `"Add Staple"` Button** (`48dp`).
-2. **Prompt Context Banner**: Concise 1-line note explaining staples are injected into `Gemma 4 E2B` on every sync.
-3. **Staple Cards**:
-   - Trigger phrase in bold (`"my protein shake"`, `"home chapati"`, `"whole egg"`, `"egg white"`).
-   - Macro & ingredient definition string (e.g., `50g rolled oats + 400ml cow milk + 35g pea protein + 32g DiSano PB = 759 kcal · 55.3g P · 60.2g C · 34.4g F`).
-   - Tap to edit/delete in bottom sheet.
+- Minimalist staple cards (`"my protein shake"` `759 kcal · 55.3g P`, `"home chapati"`, `"whole egg"`, `"egg white"`) + `+ ADD` white/gold pill.
 
-### Screen 5: Device & Model Setup (`Settings`)
-1. **On-Device AI Card**: `Gemma 4 E2B (.litertlm)` status (`Loaded` / `Not Selected`), file size/path, and `"Select .litertlm Model"` action (`48dp`).
-2. **BLE Sync Mode Card**: Switch between `Real BLE (Anjaneya-Fit)` and `Simulator (FakeBleSyncRepository)` for pre-hardware testing.
-3. **Diagnostics Card**: Last sync stats, total queued/parsed rows, and `"Re-run 20-Phrase Benchmark"` dev action (`M2`).
+### Screen 5: Device & Model Setup (`Setup`)
+- Accessed via top-right **`MODEL • BLE`** pill on Home: `Gemma 4 E2B (.litertlm)` status/picker, `Real BLE` vs `Simulator` toggle, and 20-phrase benchmark trigger.
+
+---
+
+## 4. Footer Navbar Variants (`Home | Workouts | [SYNC NOW] | Meals | Staples`)
+Four subtle, non-cluttered variants designed for side-by-side user selection:
+1. **Option A — Floating Capsule + Raised Gold Puck** *(Reference-inspired)*: Detached dark pill (`12px` bottom/side margin, `1px` `#2A2826` border) housing `Home`, `Workouts`, a centered elevated `54dp` circular `#D4AF7A` **Sync** puck, `Meals`, and `Staples`.
+2. **Option B — Machined Notch Dock + Gold Medallion**: Full-width matte `#141416` bar with a subtle top semicircular cradle framing a `58dp` circular `#D4AF7A` **Sync** medallion + thin gold active tab bar.
+3. **Option C — Split Twin-Wing Bar + Center Sync Hub**: Left wing `[Home · Workouts]` and right wing `[Meals · Staples]` as separate compact dark capsules flanking a floating circular `#F5F4F0` / `#D4AF7A` **Sync** hub.
+4. **Option D — Stepped Iron Bevel + Wide Gold SYNC Pill**: Clean full-width bottom dock with a slightly raised central horizontal pill labeled **`SYNC NOW`** (`#D4AF7A` fill, `#0B0B0C` bold text) for maximum chalky-thumb hit reliability.
