@@ -1,0 +1,57 @@
+/* Anjaneya Design System Tokens v1.0 — Minimalist Sturdy AMOLED */
+:root {
+  /* Primitive Colors */
+  --p-obsidian-950: #0A0D12;
+  --p-slate-900: #141923;
+  --p-slate-850: #1C2331;
+  --p-slate-750: #263042;
+  --p-slate-600: #475569;
+  --p-slate-400: #94A3B8;
+  --p-slate-50: #F8FAFC;
+  --p-emerald-500: #10B981;
+  --p-emerald-950: #062E22;
+  --p-sky-400: #38BDF8;
+  --p-sky-950: #0B293C;
+  --p-amber-500: #F59E0B;
+  --p-amber-950: #382405;
+  --p-red-500: #EF4444;
+  --p-red-950: #3B0D0D;
+  --p-oled-black: #000000;
+  --p-oled-mono: #E6F4FF;
+
+  /* Semantic Colors */
+  --bg-canvas: var(--p-obsidian-950);
+  --bg-surface: var(--p-slate-900);
+  --bg-elevated: var(--p-slate-850);
+  --border-structural: var(--p-slate-750);
+  --text-primary: var(--p-slate-50);
+  --text-secondary: var(--p-slate-400);
+  --text-muted: var(--p-slate-600);
+  --accent-emerald: var(--p-emerald-500);
+  --accent-emerald-bg: var(--p-emerald-950);
+  --accent-sky: var(--p-sky-400);
+  --accent-sky-bg: var(--p-sky-950);
+  --accent-amber: var(--p-amber-500);
+  --accent-amber-bg: var(--p-amber-950);
+  --accent-danger: var(--p-red-500);
+  --accent-danger-bg: var(--p-red-950);
+  --oled-bg: var(--p-oled-black);
+  --oled-fg: var(--p-oled-mono);
+
+  /* Typography */
+  --font-display: 'Barlow Condensed', system-ui, -apple-system, sans-serif;
+  --font-body: 'Barlow', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Spacing & Radii */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --border-w: 1.5px;
+}
