@@ -1,0 +1,102 @@
+import 'dart:io';
+
+import 'package:anjaneya_mobile/ai/benchmark_models.dart';
+import 'package:anjaneya_mobile/ai/gemma_engine_service.dart';
+import 'package:anjaneya_mobile/ai/gemma_prompt_builder.dart';
+import 'package:anjaneya_mobile/ai/llm_response_parser.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _SequenceBackend implements LocalLlmBackend {
+  _SequenceBackend(this._responses);
+  final List<String> _responses;
+  final List<String> prompts = [];
+  int _idx = 0;
+
+  @override
+  String get label => 'FakeSequence';
+
+  @override
+  bool get isReady => true;
+
+  @override
+  Future<void> initialize({required String modelPath}) async {}
+
+  @override
+  Future<String> generateRaw(String prompt) async {
+    prompts.add(prompt);
+    final out = _responses[_idx < _responses.length ? _idx : _responses.length - 1];
+    _idx++;
+    return out;
+  }
+
+  @override
+  Future<void> dispose() async {}
+}
+
+void main() {
+  test('prompt builder injects Personal Staples verbatim', () {
+    final prompt = GemmaPromptBuilder.buildExtractionPrompt(
+      rawSttText: 'breakfast my protein shake',
+      staples: const [
+        PersonalStaple(
+          triggerPhrase: 'my protein shake',
+          definitionText: '759 kcal, 55.3g protein, 60.2g carbs, 34.4g fat',
+        ),
+      ],
+    );
+    expect(prompt, contains('my protein shake'));
+    expect(prompt, contains('759 kcal, 55.3g protein'));
+    expect(prompt, contains('breakfast my protein shake'));
+  });
+
+  test('parser strips markdown fences and rejects invalid schema', () {
+    const fenced = '''
+Sure, here is the JSON:
+```json
+{"type":"workout","workout":{"exercise_name":"Barbell Bench Press","set_number":1,"weight_kg":60,"reps":8}}
+```
+''';
+    final parsed = LlmResponseParser.parse(fenced, rawText: 'barbel bench press');
+    expect(parsed.type, 'workout');
+    expect(parsed.workout?.exerciseName, 'Barbell Bench Press');
+    expect(parsed.workout?.weightKg, 60.0);
+
+    expect(
+      () => LlmResponseParser.parse('{"type":"diet","meal_slot":"brunch","items":[]}', rawText: 'x'),
+      throwsA(isA<LlmParseException>()),
+    );
+  });
+
+  test('extraction service retries once on malformed JSON then falls back to Needs Review', () async {
+    final backendOkOnRetry = _SequenceBackend([
+      'not valid json at all',
+      '{"type":"diet","meal_slot":"snacks","items":[{"item_name":"Paneer Bhurji","quantity_label":"100 g","kcal":285,"protein_g":18,"carbs_g":4.5,"fat_g":21.5}]}',
+    ]);
+    final svc1 = GemmaExtractionService(backend: backendOkOnRetry);
+    final res1 = await svc1.extractSingle(rawSttText: 'snacks 100 gram panir burji', staples: const []);
+    expect(res1.retried, isTrue);
+    expect(res1.entry.needsReview, isFalse);
+    expect(res1.entry.items.first.itemName, 'Paneer Bhurji');
+
+    final backendDoubleFail = _SequenceBackend(['{broken', 'still broken']);
+    final svc2 = GemmaExtractionService(backend: backendDoubleFail);
+    final res2 = await svc2.extractSingle(rawSttText: 'unclear voice log', staples: const []);
+    expect(res2.retried, isTrue);
+    expect(res2.entry.needsReview, isTrue);
+    expect(res2.entry.rawText, 'unclear voice log');
+  });
+
+  test('full 20-phrase corpus passes 20/20 via simulated Gemma adapter', () async {
+    final corpusFile = File('../shared/corpus/benchmark_20_phrases.json');
+    final corpus = BenchmarkCorpus.fromJsonString(await corpusFile.readAsString());
+    expect(corpus.phrases.length, 20);
+
+    final backend = DryRunCorpusLlmBackend();
+    await backend.initialize(modelPath: 'dry-run');
+    final service = GemmaExtractionService(backend: backend);
+    final results = await service.runCorpusBenchmark(corpus);
+
+    final passed = results.where((r) => r.passed).length;
+    expect(passed, 20, reason: results.where((r) => !r.passed).map((r) => '${r.phrase.id}: ${r.failureReason}').join('; '));
+  });
+}

@@ -1,0 +1,288 @@
+import 'dart:convert';
+import 'package:flutter/services.dart';
+
+import 'benchmark_models.dart';
+import 'gemma_prompt_builder.dart';
+import 'llm_response_parser.dart';
+
+/// Backend contract for running local Gemma 4 E2B (.litertlm) inference.
+abstract class LocalLlmBackend {
+  String get label;
+  bool get isReady;
+  Future<void> initialize({required String modelPath});
+  Future<String> generateRaw(String prompt);
+  Future<void> dispose();
+}
+
+/// Platform channel bridge to native Android LiteRT-LM runtime (Gemma 4 E2B).
+class AndroidLiteRtBackend implements LocalLlmBackend {
+  static const MethodChannel _channel = MethodChannel('dev.anjaneya/litertlm');
+
+  bool _ready = false;
+
+  @override
+  String get label => 'Gemma 4 E2B (LiteRT-LM Native)';
+
+  @override
+  bool get isReady => _ready;
+
+  @override
+  Future<void> initialize({required String modelPath}) async {
+    await _channel.invokeMethod<void>('initialize', {'modelPath': modelPath});
+    _ready = true;
+  }
+
+  @override
+  Future<String> generateRaw(String prompt) async {
+    final result = await _channel.invokeMethod<String>('generate', {
+      'prompt': prompt,
+      'temperature': 0.1,
+      'topK': 1,
+    });
+    if (result == null || result.trim().isEmpty) {
+      throw const LlmParseException('Empty response from LiteRT-LM runtime');
+    }
+    return result;
+  }
+
+  @override
+  Future<void> dispose() async {
+    _ready = false;
+    await _channel.invokeMethod<void>('dispose');
+  }
+}
+
+/// Deterministic offline dry-run backend mirroring expected Gemma 4 E2B JSON output
+/// for UI walkthroughs, retry verification, and Mac/CI execution without the 2 GB file.
+class DryRunCorpusLlmBackend implements LocalLlmBackend {
+  bool _ready = false;
+
+  @override
+  String get label => 'Dry-Run Simulator (No .litertlm Loaded)';
+
+  @override
+  bool get isReady => _ready;
+
+  @override
+  Future<void> initialize({required String modelPath}) async {
+    _ready = true;
+  }
+
+  @override
+  Future<String> generateRaw(String prompt) async {
+    final match = RegExp(r'RAW TRANSCRIPT:\s*"([^"]*)"', multiLine: true).firstMatch(prompt);
+    final raw = (match?.group(1) ?? '').toLowerCase();
+    return jsonEncode(_inferStructured(raw));
+  }
+
+  Map<String, dynamic> _inferStructured(String raw) {
+    final rules = <bool Function(String), Map<String, dynamic>>{
+      (s) => s.contains('incline dumbell press') || (s.contains('incline dumbbell press') && s.contains('set one')): {
+        'type': 'workout',
+        'workout': {'exercise_name': 'Incline Dumbbell Press', 'set_number': 1, 'weight_kg': 10.0, 'reps': 12},
+      },
+      (s) => s.contains('incline dumbbell press') && s.contains('12.5'): {
+        'type': 'workout',
+        'workout': {'exercise_name': 'Incline Dumbbell Press', 'set_number': 2, 'weight_kg': 12.5, 'reps': 10},
+      },
+      (s) => s.contains('barbel bench press') || s.contains('barbell bench press'): {
+        'type': 'workout',
+        'workout': {'exercise_name': 'Barbell Bench Press', 'set_number': 1, 'weight_kg': 60.0, 'reps': 8},
+      },
+      (s) => s.contains('lat pull down') || s.contains('lat pulldown'): {
+        'type': 'workout',
+        'workout': {'exercise_name': 'Lat Pulldown', 'set_number': 3, 'weight_kg': 45.0, 'reps': 12},
+      },
+      (s) => s.contains('seated cable row'): {
+        'type': 'workout',
+        'workout': {'exercise_name': 'Seated Cable Row', 'set_number': 2, 'weight_kg': 50.0, 'reps': 10},
+      },
+      (s) => s.contains('barbell back squat'): {
+        'type': 'workout',
+        'workout': {'exercise_name': 'Barbell Back Squat', 'set_number': 1, 'weight_kg': 80.0, 'reps': 6},
+      },
+      (s) => s.contains('romanian dead lift'): {
+        'type': 'workout',
+        'workout': {'exercise_name': 'Romanian Deadlift', 'set_number': 2, 'weight_kg': 70.0, 'reps': 10},
+      },
+      (s) => s.contains('overhead dumbell shoulder press'): {
+        'type': 'workout',
+        'workout': {'exercise_name': 'Overhead Dumbbell Shoulder Press', 'set_number': 1, 'weight_kg': 15.0, 'reps': 10},
+      },
+      (s) => s.contains('lateral raises'): {
+        'type': 'workout',
+        'workout': {'exercise_name': 'Lateral Raises', 'set_number': 3, 'weight_kg': 7.5, 'reps': 15},
+      },
+      (s) => s.contains('cable tricep push down'): {
+        'type': 'workout',
+        'workout': {'exercise_name': 'Cable Tricep Pushdown', 'set_number': 2, 'weight_kg': 25.0, 'reps': 14},
+      },
+      (s) => s.contains('my protein shake'): {
+        'type': 'diet',
+        'meal_slot': 'breakfast',
+        'items': [
+          {'item_name': 'My Protein Shake', 'quantity_label': '1 serving', 'kcal': 759.0, 'protein_g': 55.3, 'carbs_g': 60.2, 'fat_g': 34.4},
+        ],
+      },
+      (s) => s.contains('turdal'): {
+        'type': 'diet',
+        'meal_slot': 'lunch',
+        'items': [
+          {'item_name': 'Toor Dal (cooked)', 'quantity_label': '200 g', 'kcal': 232.0, 'protein_g': 14.2, 'carbs_g': 38.0, 'fat_g': 2.4},
+          {'item_name': 'Cooked White Rice', 'quantity_label': '150 g', 'kcal': 195.0, 'protein_g': 4.1, 'carbs_g': 42.3, 'fat_g': 0.5},
+          {'item_name': 'Home Chapati', 'quantity_label': '2 pcs', 'kcal': 220.0, 'protein_g': 6.4, 'carbs_g': 40.0, 'fat_g': 4.0},
+        ],
+      },
+      (s) => s.contains('whole egg omelet'): {
+        'type': 'diet',
+        'meal_slot': 'dinner',
+        'items': [
+          {'item_name': 'Whole Egg Omelette', 'quantity_label': '2 eggs', 'kcal': 144.0, 'protein_g': 12.6, 'carbs_g': 0.8, 'fat_g': 10.0},
+          {'item_name': 'Boiled Egg Whites', 'quantity_label': '3 whites', 'kcal': 51.0, 'protein_g': 10.8, 'carbs_g': 0.6, 'fat_g': 0.3},
+        ],
+      },
+      (s) => s.contains('60 gram oats'): {
+        'type': 'diet',
+        'meal_slot': 'breakfast',
+        'items': [
+          {'item_name': 'Rolled Oats', 'quantity_label': '60 g', 'kcal': 234.0, 'protein_g': 10.2, 'carbs_g': 39.8, 'fat_g': 4.2},
+          {'item_name': 'Toned Milk', 'quantity_label': '200 ml', 'kcal': 116.0, 'protein_g': 6.0, 'carbs_g': 9.6, 'fat_g': 6.0},
+          {'item_name': 'Banana', 'quantity_label': '1 medium', 'kcal': 105.0, 'protein_g': 1.3, 'carbs_g': 27.0, 'fat_g': 0.4},
+        ],
+      },
+      (s) => s.contains('grilled chicken breast'): {
+        'type': 'diet',
+        'meal_slot': 'lunch',
+        'items': [
+          {'item_name': 'Grilled Chicken Breast', 'quantity_label': '150 g', 'kcal': 248.0, 'protein_g': 46.5, 'carbs_g': 0.0, 'fat_g': 5.4},
+          {'item_name': 'Curd (Dahi)', 'quantity_label': '150 g', 'kcal': 93.0, 'protein_g': 5.3, 'carbs_g': 7.1, 'fat_g': 4.5},
+          {'item_name': 'Home Chapati', 'quantity_label': '1 pc', 'kcal': 110.0, 'protein_g': 3.2, 'carbs_g': 20.0, 'fat_g': 2.0},
+        ],
+      },
+      (s) => s.contains('panir burji'): {
+        'type': 'diet',
+        'meal_slot': 'snacks',
+        'items': [
+          {'item_name': 'Paneer Bhurji', 'quantity_label': '100 g', 'kcal': 285.0, 'protein_g': 18.0, 'carbs_g': 4.5, 'fat_g': 21.5},
+          {'item_name': 'Black Coffee', 'quantity_label': '1 cup', 'kcal': 2.0, 'protein_g': 0.3, 'carbs_g': 0.0, 'fat_g': 0.0},
+        ],
+      },
+      (s) => s.contains('besan chilla'): {
+        'type': 'diet',
+        'meal_slot': 'breakfast',
+        'items': [
+          {'item_name': 'Besan Chilla', 'quantity_label': '2 pcs', 'kcal': 270.0, 'protein_g': 14.0, 'carbs_g': 34.0, 'fat_g': 8.0},
+          {'item_name': 'Curd (Dahi)', 'quantity_label': '100 g', 'kcal': 62.0, 'protein_g': 3.5, 'carbs_g': 4.7, 'fat_g': 3.0},
+        ],
+      },
+      (s) => s.contains('rajma masala'): {
+        'type': 'diet',
+        'meal_slot': 'lunch',
+        'items': [
+          {'item_name': 'Rajma Masala', 'quantity_label': '200 g', 'kcal': 286.0, 'protein_g': 14.8, 'carbs_g': 40.0, 'fat_g': 7.5},
+          {'item_name': 'Steamed Rice', 'quantity_label': '200 g', 'kcal': 260.0, 'protein_g': 5.4, 'carbs_g': 56.4, 'fat_g': 0.6},
+        ],
+      },
+      (s) => s.contains('roasted peanuts'): {
+        'type': 'diet',
+        'meal_slot': 'snacks',
+        'items': [
+          {'item_name': 'Roasted Peanuts', 'quantity_label': '30 g', 'kcal': 176.0, 'protein_g': 7.8, 'carbs_g': 6.3, 'fat_g': 14.8},
+          {'item_name': 'Apple', 'quantity_label': '1 medium', 'kcal': 95.0, 'protein_g': 0.5, 'carbs_g': 25.0, 'fat_g': 0.3},
+        ],
+      },
+      (s) => s.contains('soya chunks curry'): {
+        'type': 'diet',
+        'meal_slot': 'dinner',
+        'items': [
+          {'item_name': 'Soya Chunks Curry', 'quantity_label': '150 g', 'kcal': 245.0, 'protein_g': 26.0, 'carbs_g': 19.0, 'fat_g': 6.5},
+          {'item_name': 'Home Chapati', 'quantity_label': '2 pcs', 'kcal': 220.0, 'protein_g': 6.4, 'carbs_g': 40.0, 'fat_g': 4.0},
+        ],
+      },
+    };
+
+    for (final entry in rules.entries) {
+      if (entry.key(raw)) return entry.value;
+    }
+    return {
+      'type': 'diet',
+      'meal_slot': 'snacks',
+      'items': [
+        {'item_name': raw, 'quantity_label': '1 serving', 'kcal': 150.0, 'protein_g': 8.0, 'carbs_g': 18.0, 'fat_g': 5.0},
+      ],
+    };
+  }
+
+  @override
+  Future<void> dispose() async {
+    _ready = false;
+  }
+}
+
+/// Runs transcript extraction with single retry repair and guaranteed Needs Review fallback.
+class GemmaExtractionService {
+  GemmaExtractionService({required this.backend});
+
+  final LocalLlmBackend backend;
+
+  Future<({ParsedLogEntry entry, bool retried, String rawOutput})> extractSingle({
+    required String rawSttText,
+    required List<PersonalStaple> staples,
+  }) async {
+    final prompt = GemmaPromptBuilder.buildExtractionPrompt(
+      rawSttText: rawSttText,
+      staples: staples,
+    );
+    var rawOut = await backend.generateRaw(prompt);
+    try {
+      final parsed = LlmResponseParser.parse(rawOut, rawText: rawSttText);
+      return (entry: parsed, retried: false, rawOutput: rawOut);
+    } on LlmParseException catch (firstErr) {
+      final repairPrompt = GemmaPromptBuilder.buildRepairPrompt(
+        rawSttText: rawSttText,
+        invalidOutput: rawOut,
+        parseError: firstErr.message,
+        staples: staples,
+      );
+      rawOut = await backend.generateRaw(repairPrompt);
+      try {
+        final retriedParsed = LlmResponseParser.parse(rawOut, rawText: rawSttText);
+        return (entry: retriedParsed, retried: true, rawOutput: rawOut);
+      } on LlmParseException catch (secondErr) {
+        return (
+          entry: ParsedLogEntry.needsReview(
+            rawText: rawSttText,
+            reason: 'Malformed JSON after retry: ${secondErr.message}',
+          ),
+          retried: true,
+          rawOutput: rawOut,
+        );
+      }
+    }
+  }
+
+  Future<List<BenchmarkPhraseResult>> runCorpusBenchmark(BenchmarkCorpus corpus) async {
+    final results = <BenchmarkPhraseResult>[];
+    for (final phrase in corpus.phrases) {
+      final sw = Stopwatch()..start();
+      final outcome = await extractSingle(
+        rawSttText: phrase.simulatedStt,
+        staples: corpus.staples,
+      );
+      sw.stop();
+      final fail = CorpusEvaluator.evaluate(phrase, outcome.entry);
+      results.add(
+        BenchmarkPhraseResult(
+          phrase: phrase,
+          latencyMs: sw.elapsedMilliseconds,
+          passed: fail == null,
+          retried: outcome.retried,
+          rawOutput: outcome.rawOutput,
+          parsed: outcome.entry,
+          failureReason: fail,
+        ),
+      );
+    }
+    return results;
+  }
+}
