@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0.0",
+  "device_name": "Anjaneya-Fit",
+  "service_uuid": "a4e70001-6c4b-4a8e-9b2d-1f3a8c90e100",
+  "characteristics": {
+    "SYNC_STATUS": {
+      "uuid": "a4e70002-6c4b-4a8e-9b2d-1f3a8c90e100",
+      "properties": ["read", "notify"],
+      "direction": "handheld_to_app",
+      "payload_schema": {
+        "pending_count": "integer (>= 0)",
+        "battery_mv": "integer | null (null in v1.0)",
+        "uptime_s": "integer (>= 0)",
+        "fw_version": "string (semver)"
+      }
+    },
+    "TIME_SYNC": {
+      "uuid": "a4e70003-6c4b-4a8e-9b2d-1f3a8c90e100",
+      "properties": ["write"],
+      "direction": "app_to_handheld",
+      "encoding": "uint64 little-endian UTC Unix epoch seconds (8 bytes)"
+    },
+    "LOG_STREAM": {
+      "uuid": "a4e70004-6c4b-4a8e-9b2d-1f3a8c90e100",
+      "properties": ["notify"],
+      "direction": "handheld_to_app",
+      "framing": {
+        "mtu_target": 247,
+        "header_bytes": 6,
+        "layout": [
+          "uint16_le seq_id (or 0xFFFF for end-of-stream sentinel)",
+          "uint8 chunk_index",
+          "uint8 total_chunks",
+          "uint16_le crc16_ccitt_false (over payload UTF-8 JSON bytes of full record, carried on final chunk or per-chunk)",
+          "utf8 payload slice"
+        ],
+        "record_json_schema": {
+          "seq_id": "integer",
+          "uuid": "string (UUIDv4)",
+          "created_epoch": "integer",
+          "duration_ms": "integer",
+          "raw_text": "string"
+        }
+      }
+    },
+    "SYNC_CTRL": {
+      "uuid": "a4e70005-6c4b-4a8e-9b2d-1f3a8c90e100",
+      "properties": ["write"],
+      "direction": "app_to_handheld",
+      "commands": [
+        "START_SYNC",
+        "ACK:<max_seq_id>",
+        "RESEND:<seq_id>"
+      ]
+    }
+  },
+  "security": {
+    "stage_1_bringup": "open_gatt_uuid_filtered",
+    "stage_2_field": "bluez_just_works_or_numeric_comparison_bonding"
+  },
+  "commit_semantics": "two_phase_commit: handheld marks synced=1 only after receiving ACK:<max_seq_id> sent post Android drift SQLite commit"
+}
