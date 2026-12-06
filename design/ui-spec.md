@@ -49,14 +49,14 @@
 - **Needs Review Strip** *(only if `llm_status == failed`)*: Copper-amber inline action card (`FR-12`).
 
 ### Screen 2: Workouts (`Workouts`)
-- Header **`WORKOUTS`** + interactive **`‹  TODAY • DEC 6 ▾  ›`** date stepper (`Nav/DateStepper`) querying `workout_sets` by `session_date` (`‹`/`›` steps 1 day; tapping center label opens **History Calendar** bottom sheet).
+- Header **`WORKOUTS`** + interactive **`‹  TODAY • DEC 6 ▾  ›`** date stepper (`Nav/DateStepper`) + quick-jump **History Date Rail** (`TODAY`, `YEST`, `DEC 4`, `DEC 3`, `1W AGO • NOV 29`, `ALL DATES ▾`) querying `workout_sets` by `session_date`.
 - Compact dark barbell hero banner (`photo-f19387212-960.jpg` darkened under `#0B0B0C` gradient) + KPI strip (`SETS`, `REPS`, `VOLUME kg`).
 - Exercise cards (`Incline Dumbbell Press`, `Barbell Back Squat`) with tabular set rows (`SET 1 | 10.0 kg | 12 reps`) + tap-to-edit sheet (`FR-12`) for both today and historical days.
 
 ### Screen 3: Meals & Macros (`Meals`)
-- Header **`MEALS & MACROS`** + interactive **`‹  TODAY • DEC 6 ▾  ›`** date stepper (`Nav/DateStepper`) querying `diet_entries` by `meal_date`.
-- Deterministic daily totals card (`DAILY TOTALS • DETERMINISTIC`, `kcal`, `Protein`, `Carbs`, `Fat`) with gold/silver progress bars.
-- Meal slot cards (`Breakfast`, `Lunch`, `Dinner`, `Snacks`) accented with subtle oatmeal (`f83080862`) / black-granite dal (`f40816254`) thumbnails + tap-to-edit (`FR-12`).
+- Header **`MEALS & MACROS`** + interactive **`‹  TODAY • DEC 6 ▾  ›`** date stepper (`Nav/DateStepper`) + quick-jump **History Date Rail** (`TODAY`, `YEST`, `DEC 4`, `DEC 3`, `1W AGO • NOV 29`, `ALL DATES ▾`) querying `diet_entries` by `meal_date`.
+- Deterministic daily totals card (`DAILY TOTALS • DETERMINISTIC`, `kcal`, `Protein`, `Carbs`, `Fat`, plus `#D4AF7A` protein target progress bar).
+- Meal slot cards (`Breakfast`, `Lunch`, `Dinner`, `Snacks`) accented with subtle oatmeal (`f83080862`) / black-granite dal (`f40816254`) thumbnails + tap-to-edit (`FR-12`) across both today and past dates (Figma frame `07 · Meals History (1W Ago • Nov 29)`).
 
 ### Screen 6: Date History Calendar (`Bottom Sheet Modal` — `drift` Persistence)
 - Accessible from Home's date eyebrow / `CALENDAR ▾` or the `‹ DATE ▾ ›` stepper pill on `Workouts` and `Meals`.
