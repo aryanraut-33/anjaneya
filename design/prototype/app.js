@@ -58,6 +58,7 @@
     ],
     activeTab: 'home', // home | workouts | meals | staples | settings
     navVariant: 'A', // A locked
+    chartMetric: 'volume', // volume | kcal
     selectedDate: TODAY_ISO,
     todayHasLogs: true,
     syncing: false,
@@ -472,6 +473,7 @@
 
     el.oledScreen.classList.toggle('oled-off', !on || state.oledAsleep);
     el.hapticStrip.classList.toggle('buzzing', state.hapticBuzzing);
+    el.hapticStrip.classList.toggle('active-wave', on && state.oledState === 'RECORDING');
     el.hapticState.textContent = state.hapticMsg;
 
     clearNode(el.oledBody);
@@ -853,7 +855,7 @@
   }
 
   function makeSyncCenterBtn(wide = false) {
-    const btn = makeEl('button', 'sync-center-btn');
+    const btn = makeEl('button', `sync-center-btn ${state.flashQueue.length > 0 ? 'has-pending' : ''}`);
     btn.type = 'button';
     btn.disabled = state.syncing || !state.powerOn;
     btn.title = state.powerOn ? `Sync Now (${state.flashQueue.length} queued)` : 'Turn Handheld Power Switch ON to sync';
@@ -1072,6 +1074,162 @@
     });
   }
 
+  function buildSvgRing({ outerPct, innerPct, centerVal, centerSub }) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 120 120');
+    svg.setAttribute('class', 'ring-gauge-svg');
+    svg.setAttribute('aria-hidden', 'true');
+
+    const defs = document.createElementNS(ns, 'defs');
+    const grad = document.createElementNS(ns, 'linearGradient');
+    grad.setAttribute('id', 'goldArcGrad');
+    grad.setAttribute('x1', '0%');
+    grad.setAttribute('y1', '0%');
+    grad.setAttribute('x2', '100%');
+    grad.setAttribute('y2', '100%');
+    const s1 = document.createElementNS(ns, 'stop');
+    s1.setAttribute('offset', '0%');
+    s1.setAttribute('stop-color', '#F0D6AB');
+    const s2 = document.createElementNS(ns, 'stop');
+    s2.setAttribute('offset', '100%');
+    s2.setAttribute('stop-color', '#9F7B4B');
+    grad.appendChild(s1);
+    grad.appendChild(s2);
+    defs.appendChild(grad);
+    svg.appendChild(defs);
+
+    const makeCircle = (r, stroke, w, dashArray, dashOffset) => {
+      const c = document.createElementNS(ns, 'circle');
+      c.setAttribute('cx', '60');
+      c.setAttribute('cy', '60');
+      c.setAttribute('r', String(r));
+      c.setAttribute('fill', 'none');
+      c.setAttribute('stroke', stroke);
+      c.setAttribute('stroke-width', String(w));
+      c.setAttribute('stroke-linecap', 'round');
+      if (dashArray) c.setAttribute('stroke-dasharray', dashArray);
+      if (dashOffset !== undefined) c.setAttribute('stroke-dashoffset', String(dashOffset));
+      return c;
+    };
+
+    const rOuter = 52;
+    const cOuter = 2 * Math.PI * rOuter;
+    svg.appendChild(makeCircle(rOuter, 'rgba(255,255,255,0.08)', 7.5));
+    svg.appendChild(
+      makeCircle(rOuter, 'url(#goldArcGrad)', 7.5, String(cOuter), cOuter * (1 - Math.max(0.04, Math.min(1, outerPct / 100))))
+    );
+
+    const rInner = 40;
+    const cInner = 2 * Math.PI * rInner;
+    svg.appendChild(makeCircle(rInner, 'rgba(255,255,255,0.06)', 5));
+    svg.appendChild(
+      makeCircle(rInner, 'rgba(228,228,231,0.78)', 5, String(cInner), cInner * (1 - Math.max(0.04, Math.min(1, innerPct / 100))))
+    );
+
+    const box = makeEl('div', 'ring-gauge-box');
+    box.appendChild(svg);
+    const ctr = makeEl('div', 'ring-center-readout');
+    ctr.appendChild(makeEl('div', 'ring-pct tabular', centerVal));
+    ctr.appendChild(makeEl('div', 'ring-sub', centerSub));
+    box.appendChild(ctr);
+    return box;
+  }
+
+  function buildSparklineSvg(values, activeIdx) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 320 50');
+    svg.setAttribute('class', 'sparkline-svg');
+    svg.setAttribute('aria-hidden', 'true');
+
+    const defs = document.createElementNS(ns, 'defs');
+    const areaGrad = document.createElementNS(ns, 'linearGradient');
+    areaGrad.setAttribute('id', 'sparkFillGrad');
+    areaGrad.setAttribute('x1', '0');
+    areaGrad.setAttribute('y1', '0');
+    areaGrad.setAttribute('x2', '0');
+    areaGrad.setAttribute('y2', '1');
+    const a1 = document.createElementNS(ns, 'stop');
+    a1.setAttribute('offset', '0%');
+    a1.setAttribute('stop-color', 'rgba(212, 175, 122, 0.34)');
+    const a2 = document.createElementNS(ns, 'stop');
+    a2.setAttribute('offset', '100%');
+    a2.setAttribute('stop-color', 'rgba(212, 175, 122, 0)');
+    areaGrad.appendChild(a1);
+    areaGrad.appendChild(a2);
+    defs.appendChild(areaGrad);
+    svg.appendChild(defs);
+
+    const maxVal = Math.max(1, ...values);
+    const pts = values.map((v, i) => ({
+      x: 12 + (i / Math.max(1, values.length - 1)) * 296,
+      y: 42 - (v / maxVal) * 32,
+    }));
+
+    let lineD = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+    for (let i = 1; i < pts.length; i++) {
+      const prev = pts[i - 1];
+      const curr = pts[i];
+      const cx = ((prev.x + curr.x) / 2).toFixed(1);
+      lineD += ` C ${cx} ${prev.y.toFixed(1)}, ${cx} ${curr.y.toFixed(1)}, ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+    }
+    const areaD = `${lineD} L ${pts[pts.length - 1].x.toFixed(1)} 48 L ${pts[0].x.toFixed(1)} 48 Z`;
+
+    const area = document.createElementNS(ns, 'path');
+    area.setAttribute('d', areaD);
+    area.setAttribute('fill', 'url(#sparkFillGrad)');
+    svg.appendChild(area);
+
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', lineD);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', '#E6C999');
+    path.setAttribute('stroke-width', '2.2');
+    path.setAttribute('stroke-linecap', 'round');
+    svg.appendChild(path);
+
+    const activePt = pts[Math.max(0, Math.min(pts.length - 1, activeIdx))];
+    const halo = document.createElementNS(ns, 'circle');
+    halo.setAttribute('cx', activePt.x.toFixed(1));
+    halo.setAttribute('cy', activePt.y.toFixed(1));
+    halo.setAttribute('r', '6');
+    halo.setAttribute('fill', 'rgba(212, 175, 122, 0.28)');
+    svg.appendChild(halo);
+
+    const dot = document.createElementNS(ns, 'circle');
+    dot.setAttribute('cx', activePt.x.toFixed(1));
+    dot.setAttribute('cy', activePt.y.toFixed(1));
+    dot.setAttribute('r', '3.2');
+    dot.setAttribute('fill', '#F5F4F0');
+    svg.appendChild(dot);
+
+    return svg;
+  }
+
+  function buildDateRibbon() {
+    const ribbon = makeEl('div', 'date-ribbon');
+    const selectedIdx = HISTORY_DAYS.findIndex((d) => d.iso === state.selectedDate);
+    const start = Math.max(0, Math.min(HISTORY_DAYS.length - 7, selectedIdx - 3));
+    const slice = HISTORY_DAYS.slice(start, start + 7);
+    for (const d of slice) {
+      const rec = getDayRecord(d.iso);
+      const hasLogs = rec.workouts.length > 0 || rec.meals.length > 0;
+      const pill = makeEl('button', `ribbon-pill ${d.iso === state.selectedDate ? 'active' : ''}`);
+      pill.type = 'button';
+      pill.title = d.header;
+      pill.appendChild(makeEl('span', '', d.dowShort.slice(0, 1)));
+      pill.appendChild(makeEl('strong', 'tabular', d.dayNum));
+      if (hasLogs) pill.appendChild(makeEl('span', 'ribbon-dot'));
+      pill.onclick = () => {
+        state.selectedDate = d.iso;
+        renderPhone();
+      };
+      ribbon.appendChild(pill);
+    }
+    return ribbon;
+  }
+
   function renderPhone() {
     renderFooter();
     clearNode(el.phoneViewport);
@@ -1171,7 +1329,7 @@
       hdr.appendChild(rightControls);
       el.phoneViewport.appendChild(hdr);
 
-      // Hero Focus Card with user-supplied dumbbell row image
+      // Full-Bleed Photographic Hero Card with Frosted Glass Pills
       const hero = makeEl('div', 'hero-focus-card');
       const img = document.createElement('img');
       img.className = 'hero-bg-img';
@@ -1181,16 +1339,20 @@
       hero.appendChild(makeEl('div', 'hero-bg-scrim'));
 
       const hc = makeEl('div', 'hero-content');
-      hc.appendChild(makeEl('span', 'pill pill-gold', displayStats.heroLabel));
+      const badges = makeEl('div', 'hero-glass-meta');
+      badges.appendChild(makeEl('span', 'pill pill-gold', displayStats.heroLabel));
+      badges.appendChild(makeEl('span', 'pill pill-silver', `${state.flashQueue.length} QUEUED`));
+      hc.appendChild(badges);
       hc.appendChild(makeEl('h3', 'hero-title', displayStats.heroTitle));
       const sub = makeEl('div', 'panel-sub tabular', displayStats.heroSub);
       sub.style.margin = '0';
+      sub.style.color = 'var(--text-primary)';
       hc.appendChild(sub);
 
       const heroCta = makeEl(
         'button',
         'btn-sturdy btn-chalk',
-        displayStats.isPrevFallback ? `SYNC ${state.flashQueue.length} LOGS FOR TODAY` : 'VIEW WORKOUTS'
+        displayStats.isPrevFallback ? `SYNC ${state.flashQueue.length} LOGS FOR TODAY` : 'OPEN WORKOUTS'
       );
       heroCta.type = 'button';
       heroCta.style.minHeight = '42px';
@@ -1219,67 +1381,122 @@
         el.phoneViewport.appendChild(warn);
       }
 
-      // Interactive Weekly Consistency Dots (tap any day to view its logs)
-      const weekCard = makeEl('div', 'm-card');
-      const wh = makeEl('div', 'm-row-between');
-      wh.appendChild(makeEl('span', 'eyebrow-date', 'THIS WEEK (TAP DAY OR HISTORY)'));
-      const weekHistoryBtn = makeEl('button', 'eyebrow-date gold', 'CALENDAR ▾');
-      weekHistoryBtn.type = 'button';
-      weekHistoryBtn.style.background = 'transparent';
-      weekHistoryBtn.style.border = 'none';
-      weekHistoryBtn.style.padding = '0';
-      weekHistoryBtn.style.cursor = 'pointer';
-      weekHistoryBtn.onclick = openHistoryCalendarModal;
-      wh.appendChild(weekHistoryBtn);
-      weekCard.appendChild(wh);
-      const dots = makeEl('div', 'week-dots');
-      const thisWeekDates = HISTORY_DAYS.slice(7); // Nov 30 - Dec 6
-      for (const wd of thisWeekDates) {
-        const rec = getDayRecord(wd.iso);
-        const done = rec.workouts.length > 0 || rec.meals.length > 0;
-        const isSel = state.selectedDate === wd.iso;
-        const col = makeEl('button', 'week-day');
+      // Creative Dual-Ring Macro & Readiness Card
+      const proteinPct = Math.round((displayStats.proteinG / 150) * 100);
+      const kcalPct = Math.round((displayStats.kcal / 2200) * 100);
+      const ringCard = makeEl('div', 'm-card');
+      const rHdr = makeEl('div', 'm-row-between');
+      rHdr.appendChild(makeEl('span', 'eyebrow-date', `DAILY READINESS • ${displayStats.dayNote.toUpperCase()}`));
+      rHdr.appendChild(makeEl('span', 'pill pill-gold', `${displayStats.proteinG.toFixed(0)}g / 150g P`));
+      ringCard.appendChild(rHdr);
+
+      const ringLayout = makeEl('div', 'ring-card-layout');
+      ringLayout.appendChild(
+        buildSvgRing({
+          outerPct: proteinPct,
+          innerPct: kcalPct,
+          centerVal: `${Math.min(100, proteinPct)}%`,
+          centerSub: 'PROTEIN',
+        })
+      );
+      const metricsCol = makeEl('div', 'ring-metrics-col');
+      for (const [lbl, val, gold] of [
+        ['VOLUME', `${displayStats.volumeKg.toLocaleString()} kg`, false],
+        ['CALORIES', `${displayStats.kcal.toLocaleString()} kcal`, false],
+        ['SETS LOGGED', `${displayStats.sets} sets`, true],
+      ]) {
+        const ms = makeEl('div', 'glass-mini-stat');
+        ms.appendChild(makeEl('span', 'eyebrow-date', lbl));
+        ms.appendChild(makeEl('strong', gold ? 'kpi-gold' : '', val));
+        metricsCol.appendChild(ms);
+      }
+      ringLayout.appendChild(metricsCol);
+      ringCard.appendChild(ringLayout);
+      el.phoneViewport.appendChild(ringCard);
+
+      // Interactive 7-Day Capsule Bar Chart + Floating Peak Callout + Smooth Bezier Sparkline
+      const weekDates = HISTORY_DAYS.slice(7); // Nov 30 - Dec 6
+      const weekValues = weekDates.map((wd) =>
+        state.chartMetric === 'volume' ? Math.round(calcVolume(wd.iso)) : Math.round(calcTotals(wd.iso).kcal)
+      );
+      const maxWeekVal = Math.max(1, ...weekValues);
+      let activeWeekIdx = weekDates.findIndex((wd) => wd.iso === state.selectedDate);
+      if (activeWeekIdx === -1) activeWeekIdx = weekDates.length - 1;
+
+      const trendCard = makeEl('div', 'm-card');
+      const th = makeEl('div', 'm-row-between');
+      const tTitle = makeEl('div');
+      tTitle.appendChild(makeEl('span', 'eyebrow-date', '7-DAY FLUID MOMENTUM'));
+      const calLink = makeEl('button', 'eyebrow-date gold', 'ALL HISTORY ▾');
+      calLink.type = 'button';
+      calLink.style.background = 'transparent';
+      calLink.style.border = 'none';
+      calLink.style.padding = '0';
+      calLink.style.display = 'block';
+      calLink.style.cursor = 'pointer';
+      calLink.onclick = openHistoryCalendarModal;
+      tTitle.appendChild(calLink);
+      th.appendChild(tTitle);
+
+      const seg = makeEl('div', 'segmented-toggle');
+      for (const [metricId, label] of [
+        ['volume', 'VOL'],
+        ['kcal', 'KCAL'],
+      ]) {
+        const sb = makeEl('button', `seg-btn ${state.chartMetric === metricId ? 'active' : ''}`, label);
+        sb.type = 'button';
+        sb.onclick = () => {
+          state.chartMetric = metricId;
+          renderPhone();
+        };
+        seg.appendChild(sb);
+      }
+      th.appendChild(seg);
+      trendCard.appendChild(th);
+
+      const chart = makeEl('div', 'capsule-chart');
+      weekDates.forEach((wd, i) => {
+        const val = weekValues[i];
+        const isSel = wd.iso === state.selectedDate;
+        const pct = val > 0 ? Math.max(18, Math.round((val / maxWeekVal) * 100)) : 12;
+        const col = makeEl('button', `capsule-col ${isSel ? 'active' : ''} ${val === 0 ? 'rest' : ''}`);
         col.type = 'button';
-        col.title = `View ${wd.header}`;
-        col.appendChild(makeEl('span', '', wd.dowShort[0]));
-        const dot = makeEl(
-          'div',
-          `week-dot ${done ? 'done' : ''} ${wd.iso === TODAY_ISO && !done ? 'today-ring' : ''} ${isSel ? 'selected-day' : ''}`,
-          done ? '✓' : ''
-        );
-        col.appendChild(dot);
+        col.title = `${wd.header}: ${val.toLocaleString()} ${state.chartMetric === 'volume' ? 'kg' : 'kcal'}`;
+
+        if (isSel) {
+          const callout = makeEl(
+            'span',
+            'capsule-callout tabular',
+            `${val.toLocaleString()}${state.chartMetric === 'volume' ? ' kg' : ' kcal'}`
+          );
+          col.appendChild(callout);
+        }
+
+        const track = makeEl('div', 'capsule-track');
+        const fill = makeEl('div', 'capsule-fill');
+        fill.style.height = `${pct}%`;
+        track.appendChild(fill);
+        col.appendChild(track);
+        col.appendChild(makeEl('span', 'capsule-dow', wd.dowShort));
+
         col.onclick = () => {
           state.selectedDate = wd.iso;
           renderPhone();
         };
-        dots.appendChild(col);
-      }
-      weekCard.appendChild(dots);
-      el.phoneViewport.appendChild(weekCard);
+        chart.appendChild(col);
+      });
+      trendCard.appendChild(chart);
 
-      // 2x2 Bento Grid
-      const grid = makeEl('div', 'kpi-two-col');
-      for (const [label, value, note, gold] of [
-        ['VOLUME', `${displayStats.volumeKg.toLocaleString()} kg`, displayStats.dayNote, false],
-        ['SETS LOGGED', `${displayStats.sets}`, `${state.flashQueue.length} queued on Pi`, false],
-        ['CALORIES', `${displayStats.kcal.toLocaleString()}`, 'Deterministic sum', false],
-        ['PROTEIN GOAL', `${displayStats.proteinG.toFixed(0)}g / 150g`, `${Math.round((displayStats.proteinG / 150) * 100)}% hit`, true],
-      ]) {
-        const kc = makeEl('div', 'm-card');
-        kc.appendChild(makeEl('span', 'eyebrow-date', label));
-        kc.appendChild(makeEl('div', `kpi-num ${gold ? 'kpi-gold' : ''}`, value));
-        const nt = makeEl('div', 'panel-sub', note);
-        nt.style.margin = '0';
-        kc.appendChild(nt);
-        grid.appendChild(kc);
-      }
-      el.phoneViewport.appendChild(grid);
+      const sparkWrap = makeEl('div', 'sparkline-wrap');
+      sparkWrap.appendChild(buildSparklineSvg(weekValues, activeWeekIdx));
+      trendCard.appendChild(sparkWrap);
+      el.phoneViewport.appendChild(trendCard);
     } else if (state.activeTab === 'workouts') {
       const hdr = makeEl('div', 'phone-header');
       hdr.appendChild(makeEl('h2', '', 'WORKOUTS'));
       hdr.appendChild(makeDateStepper());
       el.phoneViewport.appendChild(hdr);
-      el.phoneViewport.appendChild(makeHistoryRail());
+      el.phoneViewport.appendChild(buildDateRibbon());
 
       const banner = makeEl('div', 'workout-banner');
       const bImg = document.createElement('img');
@@ -1287,6 +1504,13 @@
       bImg.alt = 'Olympic barbell resting on gym floor mat';
       banner.appendChild(bImg);
       banner.appendChild(makeEl('div', 'workout-banner-scrim'));
+      const bHead = makeEl('div', 'm-row-between');
+      bHead.style.position = 'relative';
+      bHead.style.zIndex = '1';
+      bHead.appendChild(makeEl('span', 'pill pill-gold', activeRec.focus));
+      bHead.appendChild(makeEl('span', 'pill pill-silver', selectedMeta.pill));
+      banner.appendChild(bHead);
+
       const stats = makeEl('div', 'workout-banner-stats');
       const totalReps = activeRec.workouts.reduce((s, w) => s + w.reps, 0);
       for (const [k, v, g] of [
@@ -1294,7 +1518,7 @@
         ['REPS', String(totalReps), false],
         ['VOLUME', `${Math.round(activeVol).toLocaleString()} kg`, true],
       ]) {
-        const col = makeEl('div');
+        const col = makeEl('div', 'glass-stat-chip');
         col.appendChild(makeEl('div', 'eyebrow-date', k));
         col.appendChild(makeEl('div', `kpi-num ${g ? 'kpi-gold' : ''}`, v));
         stats.appendChild(col);
@@ -1310,7 +1534,7 @@
             'div',
             'panel-sub',
             isToday
-              ? 'Press & hold on handheld, then tap SYNC — or use ‹ to view previous dates.'
+              ? 'Press & hold on handheld, then tap SYNC — or tap any date in the ribbon above.'
               : 'Use ‹ or › above, or tap the date pill to open the History Calendar.'
           )
         );
@@ -1345,32 +1569,55 @@
       hdr.appendChild(makeEl('h2', '', 'MEALS & MACROS'));
       hdr.appendChild(makeDateStepper());
       el.phoneViewport.appendChild(hdr);
-      el.phoneViewport.appendChild(makeHistoryRail());
+      el.phoneViewport.appendChild(buildDateRibbon());
+
+      const pPct = Math.min(100, Math.round((activeTotals.p / 150) * 100));
+      const cPct = Math.min(100, Math.round((activeTotals.c / 260) * 100));
+      const fPct = Math.min(100, Math.round((activeTotals.f / 75) * 100));
+      const kPct = Math.min(100, Math.round((activeTotals.kcal / 2200) * 100));
 
       const sumCard = makeEl('div', 'm-card');
-      sumCard.appendChild(makeEl('span', 'eyebrow-date', `DAILY TOTALS • ${isToday ? 'DETERMINISTIC' : selectedMeta.pill}`));
-      sumCard.appendChild(makeEl('div', 'kpi-num', `${Math.round(activeTotals.kcal).toLocaleString()} kcal`));
-      const row = makeEl('div', 'm-row-between tabular');
-      row.appendChild(makeEl('span', 'kpi-gold', `Protein: ${activeTotals.p.toFixed(1)}g`));
-      row.appendChild(makeEl('span', '', `Carbs: ${activeTotals.c.toFixed(1)}g`));
-      row.appendChild(makeEl('span', '', `Fat: ${activeTotals.f.toFixed(1)}g`));
-      sumCard.appendChild(row);
-      const pct = Math.min(100, Math.round((activeTotals.p / 150) * 100));
-      const pWrap = makeEl('div', 'macro-prog-wrap');
-      pWrap.appendChild(makeEl('span', 'eyebrow-date gold', `Protein Target: ${activeTotals.p.toFixed(0)}g / 150g (${pct}% hit)`));
-      const pTrack = makeEl('div', 'macro-prog-track');
-      const pFill = makeEl('div', 'macro-prog-fill');
-      pFill.style.width = `${pct}%`;
-      pTrack.appendChild(pFill);
-      pWrap.appendChild(pTrack);
-      sumCard.appendChild(pWrap);
+      const sh = makeEl('div', 'm-row-between');
+      sh.appendChild(makeEl('span', 'eyebrow-date', `DAILY TOTALS • ${isToday ? 'DETERMINISTIC' : selectedMeta.pill}`));
+      sh.appendChild(makeEl('span', 'pill pill-gold', `${Math.round(activeTotals.kcal).toLocaleString()} KCAL`));
+      sumCard.appendChild(sh);
+
+      const macroRingWrap = makeEl('div', 'ring-card-layout');
+      macroRingWrap.appendChild(
+        buildSvgRing({
+          outerPct: pPct,
+          innerPct: kPct,
+          centerVal: `${pPct}%`,
+          centerSub: 'PROTEIN',
+        })
+      );
+      const barsCol = makeEl('div', 'ring-metrics-col');
+      for (const [mName, mVal, mGoal, mPct] of [
+        ['PROTEIN', `${activeTotals.p.toFixed(1)}g`, '150g', pPct],
+        ['CARBS', `${activeTotals.c.toFixed(1)}g`, '260g', cPct],
+        ['FAT', `${activeTotals.f.toFixed(1)}g`, '75g', fPct],
+      ]) {
+        const pw = makeEl('div', 'macro-prog-wrap');
+        const pr = makeEl('div', 'm-row-between');
+        pr.appendChild(makeEl('span', 'eyebrow-date', mName));
+        pr.appendChild(makeEl('span', 'eyebrow-date gold tabular', `${mVal} / ${mGoal}`));
+        pw.appendChild(pr);
+        const tr = makeEl('div', 'macro-prog-track');
+        const fl = makeEl('div', 'macro-prog-fill');
+        fl.style.width = `${mPct}%`;
+        tr.appendChild(fl);
+        pw.appendChild(tr);
+        barsCol.appendChild(pw);
+      }
+      macroRingWrap.appendChild(barsCol);
+      sumCard.appendChild(macroRingWrap);
       el.phoneViewport.appendChild(sumCard);
 
       if (activeRec.meals.length === 0) {
         const empty = makeEl('div', 'm-card');
         empty.appendChild(makeEl('strong', '', isToday ? 'No meals synced today yet' : `No meals logged on ${selectedMeta.pill}`));
         empty.appendChild(
-          makeEl('div', 'panel-sub', 'Use ‹ or tap the date pill above to browse stored days (e.g. Nov 29).')
+          makeEl('div', 'panel-sub', 'Use ‹ or tap any day in the ribbon above to browse stored days (e.g. Nov 29).')
         );
         el.phoneViewport.appendChild(empty);
       }
@@ -1386,21 +1633,19 @@
         const items = activeRec.meals.filter((m) => m.slot === slot);
         if (items.length === 0) continue;
         const slotSum = items.reduce((a, b) => ({ kcal: a.kcal + b.kcal, p: a.p + b.p }), { kcal: 0, p: 0 });
-        const card = makeEl('div', 'm-card');
-        const ch = makeEl('div', 'm-row-between');
-        const leftMeta = makeEl('div', '');
-        leftMeta.style.display = 'flex';
-        leftMeta.style.alignItems = 'center';
-        leftMeta.style.gap = '10px';
+        const card = makeEl('div', 'm-card meal-slot-card');
+
+        const heroSlot = makeEl('div', 'meal-slot-hero');
         const thumb = document.createElement('img');
-        thumb.className = 'meal-thumb';
         thumb.src = slotThumbs[slot][0];
         thumb.alt = slotThumbs[slot][1];
-        leftMeta.appendChild(thumb);
-        leftMeta.appendChild(makeEl('span', 'pill pill-gold', slot.toUpperCase()));
-        ch.appendChild(leftMeta);
-        ch.appendChild(makeEl('span', 'tabular', `${Math.round(slotSum.kcal)} kcal • ${slotSum.p.toFixed(1)}g P`));
-        card.appendChild(ch);
+        heroSlot.appendChild(thumb);
+        heroSlot.appendChild(makeEl('div', 'meal-slot-scrim'));
+        heroSlot.appendChild(makeEl('span', 'pill pill-gold', slot.toUpperCase()));
+        heroSlot.appendChild(makeEl('span', 'pill pill-silver tabular', `${Math.round(slotSum.kcal)} kcal • ${slotSum.p.toFixed(1)}g P`));
+        card.appendChild(heroSlot);
+
+        const body = makeEl('div', 'meal-slot-body');
         for (const item of items) {
           const rowBtn = makeEl('button', 'sub-row');
           rowBtn.type = 'button';
@@ -1417,8 +1662,9 @@
           rowBtn.appendChild(left);
           rowBtn.appendChild(right);
           rowBtn.onclick = () => openMealOrReviewEdit(item, false);
-          card.appendChild(rowBtn);
+          body.appendChild(rowBtn);
         }
+        card.appendChild(body);
         el.phoneViewport.appendChild(card);
       }
     } else if (state.activeTab === 'staples') {
@@ -1432,14 +1678,17 @@
       el.phoneViewport.appendChild(hdr);
 
       const banner = makeEl('div', 'workout-banner');
-      banner.style.minHeight = '76px';
+      banner.style.minHeight = '86px';
       const kImg = document.createElement('img');
       kImg.src = 'assets/img/photo-f590288-500.jpg';
       kImg.alt = 'Cast iron kettlebell';
       banner.appendChild(kImg);
       banner.appendChild(makeEl('div', 'workout-banner-scrim'));
       const txtWrap = makeEl('div', 'workout-banner-stats');
-      txtWrap.appendChild(makeEl('div', '', 'Injected into Gemma 4 E2B prompt on every offline BLE sync.'));
+      const noteChip = makeEl('div', 'glass-stat-chip');
+      noteChip.appendChild(makeEl('div', 'eyebrow-date gold', 'LOCAL GEMMA 4 E2B PROMPT CONTEXT'));
+      noteChip.appendChild(makeEl('div', '', 'Staples inject exact Indian & kitchen macros on every offline BLE sync.'));
+      txtWrap.appendChild(noteChip);
       banner.appendChild(txtWrap);
       el.phoneViewport.appendChild(banner);
 
@@ -1454,6 +1703,12 @@
         ch.appendChild(makeEl('span', 'pill pill-silver', 'EDIT'));
         card.appendChild(ch);
         card.appendChild(makeEl('div', '', st.definition));
+        const macroRow = makeEl('div', 'hero-glass-meta');
+        macroRow.appendChild(makeEl('span', 'pill pill-silver tabular', `${st.kcal} kcal`));
+        macroRow.appendChild(makeEl('span', 'pill pill-gold tabular', `${st.p}g P`));
+        macroRow.appendChild(makeEl('span', 'pill pill-silver tabular', `${st.c}g C`));
+        macroRow.appendChild(makeEl('span', 'pill pill-silver tabular', `${st.f}g F`));
+        card.appendChild(macroRow);
         card.onclick = () => openStapleModal(st);
         el.phoneViewport.appendChild(card);
       }

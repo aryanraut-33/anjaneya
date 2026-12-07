@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Anjaneya MVP — Interactive Handheld &amp; Companion Prototype</title>
+    <title>Anjaneya MVP — Liquid Glass Handheld &amp; Companion Prototype</title>
+    <link rel="icon" type="image/jpeg" href="./assets/img/app-icon.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -14,12 +15,18 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
+    <div class="ambient-stage" aria-hidden="true">
+      <div class="ambient-orb orb-gold"></div>
+      <div class="ambient-orb orb-silver"></div>
+    </div>
+
     <main class="app-shell">
-      <header class="top-banner">
+      <header class="top-banner glass-surface">
         <div>
+          <span class="pill pill-gold" style="margin-bottom:8px;display:inline-flex;">LIQUID GLASS EDITION • v1.2</span>
           <h1>Anjaneya Interactive Prototype</h1>
           <p>
-            Minimalist white-gold-silver dark companion paired with the approved 1.3&quot; SH1106 handheld OLED simulator.
+            Fluid obsidian-and-gold glass companion paired with the 1.3&quot; SH1106 handheld OLED simulator.
           </p>
         </div>
         <div class="toolbar-controls">
@@ -42,11 +49,14 @@
       </header>
 
       <div class="workspace-grid">
-        <!-- LEFT: HANDHELD DEVICE SIMULATOR (APPROVED v1.0 OLED UNCHANGED) -->
-        <section class="panel-card" aria-label="Handheld Device Simulator">
-          <h2 class="panel-title">Handheld Edge Device</h2>
+        <!-- LEFT: HANDHELD DEVICE SIMULATOR -->
+        <section class="panel-card glass-surface" aria-label="Handheld Device Simulator">
+          <div class="m-row-between" style="margin-bottom:4px;">
+            <h2 class="panel-title">Handheld Edge Device</h2>
+            <span id="bleChip" class="pill pill-gold">BLE: ADV</span>
+          </div>
           <p class="panel-sub">
-            Raspberry Pi Zero 2 W • INMP441 I2S Mic • SH1106 128×64 OLED • SPDT Power Cutoff
+            Raspberry Pi Zero 2 W • INMP441 I2S Mic • SH1106 128×64 OLED • SPDT Cutoff
           </p>
 
           <div class="hardware-chassis">
@@ -59,20 +69,25 @@
               >
                 Power Switch: ON
               </button>
-              <span id="bleChip" class="pill pill-gold">BLE: ADV</span>
+              <span class="pill pill-silver">SINGLE-BUTTON TACTILE</span>
             </div>
 
-            <div id="oledScreen" class="oled-frame" role="status" aria-live="polite">
-              <div class="oled-topbar">
-                <span id="oledTopLeft">BLE:ADV Q:1</span>
-                <span id="oledTopRight">00:14</span>
+            <div class="oled-bezel">
+              <div id="oledScreen" class="oled-frame" role="status" aria-live="polite">
+                <div class="oled-topbar">
+                  <span id="oledTopLeft">BLE:ADV Q:1</span>
+                  <span id="oledTopRight">00:14</span>
+                </div>
+                <div id="oledBody" class="oled-body"></div>
+                <div id="oledFooter" class="oled-footer">Hold: Voice Log</div>
               </div>
-              <div id="oledBody" class="oled-body"></div>
-              <div id="oledFooter" class="oled-footer">Hold: Voice Log</div>
             </div>
 
             <div id="hapticStrip" class="haptic-strip">
-              <span>HAPTIC MOTOR (GPIO PWM)</span>
+              <div class="wave-meter" id="waveMeter" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <span class="haptic-label">HAPTIC / MIC</span>
               <span id="hapticState">IDLE</span>
             </div>
 
@@ -127,8 +142,7 @@
 
         <!-- RIGHT: ANDROID COMPANION SIMULATOR -->
         <div class="phone-column">
-          <!-- App Icon Launch Trigger -->
-          <div class="launcher-strip">
+          <div class="launcher-strip glass-surface">
             <button id="launchSplashBtn" type="button" class="app-icon-btn" title="Click app icon to preview launch splash screen">
               <span class="app-icon-tile" style="overflow:hidden;" aria-hidden="true">
                 <img src="assets/img/app-icon.jpg" alt="" />
@@ -138,10 +152,15 @@
                 <span style="font-size:11px;color:var(--text-secondary);">Tap to launch Splash Screen</span>
               </span>
             </button>
-            <span class="pill pill-gold">OPTION A • 390×844</span>
+            <span class="pill pill-gold">GLASS • 390×844</span>
           </div>
 
           <aside class="phone-frame" aria-label="Android Companion App">
+            <div class="phone-ambient" aria-hidden="true">
+              <span class="phone-glow-top"></span>
+              <span class="phone-glow-bottom"></span>
+            </div>
+
             <div class="phone-statusbar">
               <span>17:35</span>
               <span id="phoneLinkBadge">BLE • READY</span>
@@ -149,7 +168,7 @@
 
             <div id="phoneViewport" class="phone-scroll"></div>
 
-            <!-- Dynamic Footer Navbar Host (Options A, B, C, D) -->
+            <!-- Floating Frosted Glass Capsule Footer -->
             <footer id="footerHost" class="footer-host" aria-label="Companion Navigation"></footer>
 
             <!-- LAUNCH SPLASH SCREEN OVERLAY (FINALIZED S2) -->
