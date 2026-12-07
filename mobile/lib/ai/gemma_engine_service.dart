@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:flutter_gemma/flutter_gemma.dart';
@@ -360,6 +361,7 @@ class GemmaExtractionService {
           failureReason: fail,
         );
         results.add(item);
+        developer.log('[BENCH ${item.phrase.id}] pass=${item.passed} ms=${item.latencyMs} fail=${item.failureReason} raw=${item.rawOutput}');
         onProgress?.call(i + 1, total, item);
       }
       return results;

@@ -76,7 +76,14 @@ class LlmResponseParser {
     Map<String, dynamic> decoded, {
     required String rawText,
   }) {
-    final type = (decoded['type'] as String?)?.trim().toLowerCase();
+    var type = (decoded['type'] as String?)?.trim().toLowerCase();
+    type ??= (decoded.containsKey('workout') ||
+            decoded.containsKey('exercise_name') ||
+            decoded.containsKey('exercise'))
+        ? 'workout'
+        : ((decoded.containsKey('items') || decoded.containsKey('meal_slot'))
+            ? 'diet'
+            : null);
     if (type == 'workout') {
       return _parseWorkout(decoded, rawText: rawText);
     }
@@ -90,14 +97,23 @@ class LlmResponseParser {
     Map<String, dynamic> decoded, {
     required String rawText,
   }) {
-    final w = decoded['workout'];
-    if (w is! Map<String, dynamic>) {
+    final nested = decoded['workout'] ?? decoded['data'] ?? decoded['set'];
+    final Map<String, dynamic> w;
+    if (nested is Map<String, dynamic>) {
+      w = nested;
+    } else if (decoded.containsKey('exercise_name') ||
+        decoded.containsKey('exercise')) {
+      w = decoded;
+    } else {
       throw const LlmParseException('Missing "workout" object');
     }
-    final name = (w['exercise_name'] as String?)?.trim() ?? '';
-    final setNum = (w['set_number'] as num?)?.toInt();
-    final weightKg = (w['weight_kg'] as num?)?.toDouble();
-    final reps = (w['reps'] as num?)?.toInt();
+    final name =
+        ((w['exercise_name'] ?? w['exercise'] ?? w['name']) as String?)?.trim() ??
+            '';
+    final setNum = _parseFlexibleNum(w['set_number'] ?? w['set'])?.toInt();
+    final weightKg =
+        _parseFlexibleNum(w['weight_kg'] ?? w['weight'])?.toDouble();
+    final reps = _parseFlexibleNum(w['reps'])?.toInt();
 
     if (name.isEmpty) {
       throw const LlmParseException('Empty exercise_name');
@@ -129,7 +145,8 @@ class LlmResponseParser {
     Map<String, dynamic> decoded, {
     required String rawText,
   }) {
-    final slot = (decoded['meal_slot'] as String?)?.trim().toLowerCase() ?? '';
+    var slot = (decoded['meal_slot'] as String?)?.trim().toLowerCase() ?? '';
+    if (slot == 'snack') slot = 'snacks';
     if (!validSlots.contains(slot)) {
       throw LlmParseException('Invalid meal_slot: "$slot"');
     }
@@ -143,8 +160,11 @@ class LlmResponseParser {
       if (entry is! Map<String, dynamic>) {
         throw const LlmParseException('Each diet item must be a JSON object');
       }
-      final name = (entry['item_name'] as String?)?.trim() ?? '';
-      final qty = (entry['quantity_label'] as String?)?.trim() ?? '1 serving';
+      final name =
+          ((entry['item_name'] ?? entry['name']) as String?)?.trim() ?? '';
+      final qty =
+          ((entry['quantity_label'] ?? entry['quantity']) as String?)?.trim() ??
+              '1 serving';
       final kcal = _readNonNegativeNum(entry['kcal'], 'kcal');
       final p = _readNonNegativeNum(entry['protein_g'], 'protein_g');
       final c = _readNonNegativeNum(entry['carbs_g'], 'carbs_g');
@@ -172,11 +192,21 @@ class LlmResponseParser {
     );
   }
 
+  static num? _parseFlexibleNum(Object? raw) {
+    if (raw is num) return raw;
+    if (raw is String) {
+      final m = RegExp(r'-?\d+(?:\.\d+)?').firstMatch(raw.trim());
+      if (m != null) return num.tryParse(m.group(0)!);
+    }
+    return null;
+  }
+
   static double _readNonNegativeNum(Object? raw, String field) {
-    if (raw is! num || !raw.toDouble().isFinite || raw.toDouble() < 0) {
+    final val = _parseFlexibleNum(raw)?.toDouble();
+    if (val == null || !val.isFinite || val < 0) {
       throw LlmParseException('Invalid $field: $raw');
     }
-    return raw.toDouble();
+    return val;
   }
 
   static String _stripFences(String input) {

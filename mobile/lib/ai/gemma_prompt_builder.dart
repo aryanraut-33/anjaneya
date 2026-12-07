@@ -5,10 +5,13 @@ class GemmaPromptBuilder {
 
   static const String compactSystemRules = '''
 Extract voice fitness/diet text into STRICT JSON ONLY (no markdown).
+Schemas:
+- Workout: {"type":"workout","workout":{"exercise_name":"<str>","set_number":<int>=1,"weight_kg":<num>=0,"reps":<int>=1}}
+- Diet: {"type":"diet","meal_slot":"breakfast|lunch|dinner|snacks","items":[{"item_name":"<str>","quantity_label":"<str>","kcal":<num>,"protein_g":<num>,"carbs_g":<num>,"fat_g":<num>}]}
 Rules:
-1. Convert number words: one=1, two=2, three=3, four=4, five=5, six=6, seven=7, eight=8, nine=9, ten=10, twelve=12.
+1. Convert number words ("one"=1,"two"=2,"three"=3,"six"=6,"eight"=8,"ten"=10,"twelve"=12,"sixty"=60) and fix typos ("dumbell"->"Dumbbell","barbel"->"Barbell","turdal"->"Toor Dal","panir burji"->"Paneer Bhurji").
 2. Keep full exercise modifiers (Romanian, Cable, Overhead, Incline, Seated).
-3. For meals, extract EVERY food/drink separated by commas or "and" into items[]; never drop the 2nd or 3rd item.
+3. For meals, extract EVERY food/drink separated by commas, "with", or "and" into items[]; never drop the 2nd or 3rd item.
 
 Examples:
 In: "lat pull down set two 45 kg 12 reps"
@@ -67,7 +70,7 @@ ${buildExtractionPrompt(rawSttText: rawSttText, staples: staples)}
 Previous output failed ($parseError):
 $invalidOutput
 
-Return ONLY the single valid JSON object now:
+Return ONLY a single valid JSON object matching {"type":"workout","workout":{...}} or {"type":"diet","meal_slot":...,"items":[...]}:
 '''.trim();
   }
 }

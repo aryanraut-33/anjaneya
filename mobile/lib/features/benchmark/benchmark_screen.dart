@@ -387,6 +387,13 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
                     if (r.failureReason != null) ...[
                       const SizedBox(height: 4),
                       Text(r.failureReason!, style: const TextStyle(color: _gold, fontSize: 11)),
+                      if (r.rawOutput.trim().isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          _clipRaw(r.rawOutput),
+                          style: const TextStyle(color: _silver, fontSize: 10, fontFamily: 'monospace'),
+                        ),
+                      ],
                     ],
                   ],
                 ),
@@ -395,5 +402,10 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
         ],
       ),
     );
+  }
+
+  String _clipRaw(String raw) {
+    final compact = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return compact.length <= 160 ? 'Raw: $compact' : 'Raw: ${compact.substring(0, 160)}...';
   }
 }
