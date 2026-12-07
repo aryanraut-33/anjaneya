@@ -59,6 +59,7 @@
     activeTab: 'home', // home | workouts | meals | staples | settings
     navVariant: 'A', // A locked
     chartMetric: 'volume', // volume | kcal
+    homeLogTab: 'workout', // workout | diet
     selectedDate: TODAY_ISO,
     todayHasLogs: true,
     syncing: false,
@@ -1319,7 +1320,7 @@
         };
         rightControls.appendChild(backToday);
       }
-      const setupPill = makeEl('button', 'pill pill-silver', 'MODEL • BLE');
+      const setupPill = makeEl('button', 'pill pill-silver', 'Setup • Ready');
       setupPill.type = 'button';
       setupPill.onclick = () => {
         state.activeTab = 'settings';
@@ -1413,6 +1414,67 @@
       ringLayout.appendChild(metricsCol);
       ringCard.appendChild(ringLayout);
       el.phoneViewport.appendChild(ringCard);
+
+      // Swipeable Recent Logs Deck (Workout <-> Diet directly on Home)
+      const swipeSource = isToday && !hasToday ? prevRec : activeRec;
+      const deckCard = makeEl('div', 'm-card');
+      const dh = makeEl('div', 'm-row-between');
+      dh.appendChild(makeEl('span', 'eyebrow-date', 'RECENT LOGS • SWIPE'));
+      const logSeg = makeEl('div', 'segmented-toggle');
+      for (const [tabId, label] of [['workout', 'Workout'], ['diet', 'Diet']]) {
+        const b = makeEl('button', `seg-btn ${state.homeLogTab === tabId ? 'active' : ''}`, label);
+        b.type = 'button';
+        b.onclick = () => {
+          state.homeLogTab = tabId;
+          renderPhone();
+        };
+        logSeg.appendChild(b);
+      }
+      dh.appendChild(logSeg);
+      deckCard.appendChild(dh);
+
+      let startX = null;
+      deckCard.addEventListener('pointerdown', (e) => { startX = e.clientX; });
+      deckCard.addEventListener('pointerup', (e) => {
+        if (startX === null) return;
+        const dx = e.clientX - startX;
+        startX = null;
+        if (Math.abs(dx) > 36) {
+          state.homeLogTab = dx < 0 ? 'diet' : 'workout';
+          renderPhone();
+        }
+      });
+
+      if (state.homeLogTab === 'workout') {
+        const recentW = swipeSource.workouts.slice(-2);
+        if (recentW.length === 0) {
+          deckCard.appendChild(makeEl('div', 'panel-sub', 'No workout sets logged yet.'));
+        } else {
+          for (const w of recentW) {
+            const row = makeEl('button', 'sub-row');
+            row.type = 'button';
+            row.appendChild(makeEl('span', '', `${w.exercise} • Set ${w.setNumber}`));
+            row.appendChild(makeEl('strong', 'tabular kpi-gold', `${w.weightKg} kg × ${w.reps} reps`));
+            row.onclick = () => openWorkoutEdit(w);
+            deckCard.appendChild(row);
+          }
+        }
+      } else {
+        const recentM = swipeSource.meals.slice(-2);
+        if (recentM.length === 0) {
+          deckCard.appendChild(makeEl('div', 'panel-sub', 'No meals logged yet.'));
+        } else {
+          for (const m of recentM) {
+            const row = makeEl('button', 'sub-row');
+            row.type = 'button';
+            row.appendChild(makeEl('span', '', `${m.name} • ${m.slot}`));
+            row.appendChild(makeEl('strong', 'tabular kpi-gold', `${Math.round(m.kcal)} kcal • ${m.p.toFixed(0)}g P`));
+            row.onclick = () => openMealOrReviewEdit(m, false);
+            deckCard.appendChild(row);
+          }
+        }
+      }
+      el.phoneViewport.appendChild(deckCard);
 
       // Interactive 7-Day Capsule Bar Chart + Floating Peak Callout + Smooth Bezier Sparkline
       const weekDates = HISTORY_DAYS.slice(7); // Nov 30 - Dec 6
@@ -1578,7 +1640,7 @@
 
       const sumCard = makeEl('div', 'm-card');
       const sh = makeEl('div', 'm-row-between');
-      sh.appendChild(makeEl('span', 'eyebrow-date', `DAILY TOTALS • ${isToday ? 'DETERMINISTIC' : selectedMeta.pill}`));
+      sh.appendChild(makeEl('span', 'eyebrow-date', `DAILY TOTALS • ${isToday ? 'TODAY' : selectedMeta.pill}`));
       sh.appendChild(makeEl('span', 'pill pill-gold', `${Math.round(activeTotals.kcal).toLocaleString()} KCAL`));
       sumCard.appendChild(sh);
 
