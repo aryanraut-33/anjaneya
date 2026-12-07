@@ -1315,9 +1315,9 @@ button.pill:hover {
 }
 
 .nav-item-btn.active {
-  color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.10);
-  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--accent-gold);
+  background: transparent;
+  border-color: transparent;
 }
 
 .sync-center-btn {
