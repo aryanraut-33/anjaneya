@@ -305,9 +305,16 @@ class GemmaExtractionService {
       rawSttText: rawSttText,
       staples: staples,
     );
-    var rawOut = await backend.generateRaw(prompt, maxOutputTokens: 256);
+    var rawOut = await backend.generateRaw(prompt, maxOutputTokens: 320);
     try {
       final parsed = LlmResponseParser.parse(rawOut, rawText: rawSttText);
+      final missingErr = LlmResponseParser.checkCompletenessError(
+        rawText: rawSttText,
+        entry: parsed,
+      );
+      if (missingErr != null) {
+        throw LlmParseException(missingErr);
+      }
       return (entry: parsed, retried: false, rawOutput: rawOut);
     } on LlmParseException catch (firstErr) {
       final repairPrompt = GemmaPromptBuilder.buildRepairPrompt(
@@ -316,7 +323,7 @@ class GemmaExtractionService {
         parseError: firstErr.message,
         staples: staples,
       );
-      rawOut = await backend.generateRaw(repairPrompt, maxOutputTokens: 256);
+      rawOut = await backend.generateRaw(repairPrompt, maxOutputTokens: 320);
       try {
         final retriedParsed = LlmResponseParser.parse(rawOut, rawText: rawSttText);
         return (entry: retriedParsed, retried: true, rawOutput: rawOut);

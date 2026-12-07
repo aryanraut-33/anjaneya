@@ -11,12 +11,12 @@ Schemas:
 Rules:
 1. Convert number words ("one"=1,"two"=2,"three"=3,"six"=6,"eight"=8,"ten"=10,"twelve"=12,"sixty"=60) and fix typos ("dumbell"->"Dumbbell","barbel"->"Barbell","turdal"->"Toor Dal","panir burji"->"Paneer Bhurji").
 2. Keep full exercise modifiers (Romanian, Cable, Overhead, Incline, Seated).
-3. For meals, extract EVERY food/drink separated by commas, "with", or "and" into items[]; never drop the 2nd or 3rd item.
+3. For meals, extract EVERY distinct food and drink into items[]; split phrases joined by commas, "with", "in", or "and" (e.g. "A in B and C" or "A with B" MUST produce separate items for A, B, and C).
 
 Examples:
 In: "lat pull down set two 45 kg 12 reps"
 Out: {"type":"workout","workout":{"exercise_name":"Lat Pulldown","set_number":2,"weight_kg":45,"reps":12}}
-In: "lunch 150g chicken, 100g curd and 1 chapati"
+In: "lunch 150g chicken with 100g curd and 1 chapati"
 Out: {"type":"diet","meal_slot":"lunch","items":[{"item_name":"Grilled Chicken","quantity_label":"150 g","kcal":248,"protein_g":46.5,"carbs_g":0,"fat_g":5.4},{"item_name":"Curd","quantity_label":"100 g","kcal":62,"protein_g":3.5,"carbs_g":4.7,"fat_g":3},{"item_name":"Home Chapati","quantity_label":"1 pc","kcal":110,"protein_g":3.2,"carbs_g":20,"fat_g":2}]}
 ''';
 

@@ -140,4 +140,26 @@ Sure, here is the JSON:
     final batched = await service.runCorpusBenchmark(corpus, useBatching: true, batchSize: 5);
     expect(batched.where((r) => r.passed).length, 20);
   });
+
+  test('parses flat workout JSON and triggers completeness retry for truncated diet items', () {
+    final flat = LlmResponseParser.parse(
+      '{"type":"workout","exercise_name":"Incline Dumbbell Press","set_number":"1","weight_kg":"10 kg","reps":12}',
+      rawText: 'incline dumbell press set one ten kg twelve reps',
+    );
+    expect(flat.workout?.exerciseName, 'Incline Dumbbell Press');
+    expect(flat.workout?.setNumber, 1);
+    expect(flat.workout?.weightKg, 10.0);
+
+    final incomplete = LlmResponseParser.parse(
+      '{"type":"diet","meal_slot":"breakfast","items":[{"item_name":"Besan Chilla","quantity_label":"2","kcal":220,"protein_g":12,"carbs_g":28,"fat_g":6}]}',
+      rawText: 'breakfast 2 besan chilla with 100 gram curd',
+    );
+    expect(
+      LlmResponseParser.checkCompletenessError(
+        rawText: 'breakfast 2 besan chilla with 100 gram curd',
+        entry: incomplete,
+      ),
+      isNotNull,
+    );
+  });
 }

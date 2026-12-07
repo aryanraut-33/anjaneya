@@ -201,6 +201,20 @@ class LlmResponseParser {
     return null;
   }
 
+  /// Checks whether a parsed diet entry clearly omitted secondary quantified items.
+  static String? checkCompletenessError({
+    required String rawText,
+    required ParsedLogEntry entry,
+  }) {
+    if (entry.type != 'diet' || entry.items.length >= 2) return null;
+    final quantityCount = RegExp(r'\b\d+(?:\.\d+)?\b').allMatches(rawText).length;
+    if (quantityCount < 2) return null;
+    final gotNames = entry.items.map((i) => i.itemName).join(', ');
+    return 'Incomplete diet items: input mentions $quantityCount quantified foods/drinks '
+        '(split around "with", "in", "and", commas), but items[] only returned [$gotNames]. '
+        'Extract ALL foods and drinks into items[].';
+  }
+
   static double _readNonNegativeNum(Object? raw, String field) {
     final val = _parseFlexibleNum(raw)?.toDouble();
     if (val == null || !val.isFinite || val < 0) {
