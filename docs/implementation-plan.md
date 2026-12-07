@@ -9,7 +9,7 @@
 
 ## 1. Goal Description
 Build **Anjaneya v1.0**, a two-part, 100% offline-first fitness and Indian nutrition assistant:
-1. **Anjaneya Handheld (`firmware/` + `hardware/`)**: A `< ₹4,000` DIY pocket device built on **Raspberry Pi Zero 2 W**, **INMP441 I2S mic**, **1.3" SH1106 OLED**, **12mm tactile button**, and **10mm coin haptic motor** powered by a **2000mAh LiPo + SPDT power switch**. It runs a single Python daemon (`anjaneya-daemon`) handling `75s`/`100s` staged haptic rest timers, gated push-to-talk capture, `≤ 1.5s` offline STT (`Moonshine Tiny` ONNX), a crash-safe SQLite flash queue, and a BLE GATT server.
+1. **Anjaneya Handheld (`firmware/` + `hardware/`)**: A `< ₹4,000` DIY pocket device built on **DFRobot FireBeetle 2 ESP32-P4 (`DFR1172`)** (`360 MHz` dual RISC-V, `32 MB` PSRAM, `16 MB` Flash, onboard `ESP32-C6` Wi-Fi 6 / BLE 5, onboard PDM mic, and TF slot with **4 GB HIKVISION microSDHC `V10`**), **1.3" SH1106 OLED**, **12mm tactile button**, and **10mm coin haptic motor** powered by a **2000mAh LiPo + SPDT power switch + MT3608 5V boost**. It runs FreeRTOS/ESP-IDF firmware handling `75s`/`100s` staged haptic rest timers, gated push-to-talk capture, 100% phone-free offline open-vocab STT (`esp32-pie-asr` in `32 MB` PSRAM), a crash-safe `FAT32` log queue, and a BLE GATT server (`ESP32-C6` NimBLE).
 2. **Anjaneya Android Companion (`mobile/`)**: A **Flutter** app for **Motorola G54 5G (12 GB RAM)** using `flutter_blue_plus` for on-demand `"Sync Now"` BLE pulls and `flutter_gemma` (`LiteRT-LM` + **`Gemma 4 E2B`**) for offline transcript cleanup, workout/diet classification, meal sorting, and per-item macro estimation—paired with **Personal Staples**, **Manual Edit (`Needs Review`)**, deterministic Dart macro summation, and `drift` SQLite persistence.
 
 Because physical hardware components are currently being sourced, this plan executes on a **Risk-First Parallel Track** with **strict milestone gates** (requiring explicit user review and sign-off before advancing to each next milestone).
@@ -23,11 +23,11 @@ Because physical hardware components are currently being sourced, this plan exec
 | **Execution Track** | **Risk-First Parallel Track** (Software/AI spikes + UI/UX + BOM/Wiring while hardware is sourced) | De-risks `Gemma 4 E2B` JSON accuracy & `Moonshine Tiny` latency before hardware arrives. |
 | **UI/UX Workflow** | **Figma First** (AMOLED dark gym-friendly theme + `128×64` OLED frames) → **Interactive HTML/ExcaliFlow spec** → **Flutter Material 3** | Validates ergonomics and information density on both phone and `1.3"` OLED before coding widgets. |
 | **MVP `v1.0` Scope** | All `P0` features **+ `FR-11` (Personal Staples) + `FR-12` (Basic Manual Edit / Needs Review)**. Keep `FR-13` (timer cancel/pocket lock) & `FR-14` (BLE-configurable durations) in `v1.1` (`P1`). | Ensures Day-1 Indian meal macro accuracy (`"my protein shake"`, `"1 home chapati"`) and safe recovery from misparses. |
-| **Battery Telemetry** | **Omit battery ADC hardware in `v1.0`**; show active session elapsed timer (`PWR OK • 00:14`) on OLED and `battery_mv: null` in `SYNC_STATUS`. | Keeps BOM strictly `< ₹4,000` and avoids extra I2C ADC wiring on Pi Zero 2 W (which has no onboard ADC). |
-| **Hard Power-Off Safety** | **Read-Only OverlayFS** on Pi OS rootfs + **dedicated RW `/data` partition** for SQLite `logs.db` (`WAL` + `synchronous=FULL`). | Protects microSD from corruption when flipping the SPDT switch off abruptly after sessions. |
-| **Simulators & Mocks** | **Both**: Flutter `FakeBleSyncRepository` (runs on Moto G54 5G) **+** Python `--sim` desktop mode on macOS (keyboard gestures, `128×64` OLED preview, Mac mic + `Moonshine Tiny`). | Enables independent verification of mobile AI and handheld state machine prior to Pi assembly. |
+| **Battery Telemetry** | **Omit battery ADC hardware in `v1.0`**; show active session elapsed timer (`PWR OK • 00:14`) on OLED and `battery_mv: null` in `SYNC_STATUS`. | Keeps BOM strictly `< ₹4,000` and minimizes perfboard wiring across initial MVP bring-up. |
+| **Hard Power-Off Safety** | **Atomic `FAT32` journaled append (`fsync` + CRC32)** on the **4 GB HIKVISION microSDHC** + internal `16 MB` Flash staging (`NVS`/LittleFS). | Protects saved transcripts from corruption when flipping the SPDT switch off abruptly after sessions. |
+| **Simulators & Mocks** | **Both**: Flutter `FakeBleSyncRepository` (runs on Moto G54 5G) **+** Python `--sim` desktop mode on macOS (keyboard gestures, `128×64` OLED preview, Mac mic + `Moonshine Tiny`). | Enables independent verification of mobile AI and handheld state machine prior to `DFR1172` hardware assembly. |
 | **Gemma 4 E2B Delivery** | **USB ADB push / local file picker** into app storage for `v1.0` (optional one-time URL downloader in Settings later). | Fastest offline dev iteration for the ~2 GB `.litertlm` model without building resumable CDN downloaders upfront. |
-| **BLE Security Staging** | Start with **open GATT + 128-bit UUID** during bench bring-up; enable **BlueZ Just Works / Numeric Comparison bonding** before field-testing. | Isolates GATT packet/MTU debugging from Android pairing-cache quirks. |
+| **BLE Security Staging** | Start with **open GATT + 128-bit UUID** during bench bring-up; enable **NimBLE (`ESP32-C6`) Just Works / Numeric Comparison bonding** before field-testing. | Isolates GATT packet/MTU debugging from Android pairing-cache quirks. |
 | **Enclosure Build** | **Parametric 3D-printed enclosure** (`OpenSCAD`) modeled in Milestone 4 once parts are sourced and caliper-measured. | Avoids guesswork tolerances across generic breakout boards and LiPo pouches (`~₹300–₹450` print cost). |
 | **Repo & Governance** | **Monorepo** (`firmware/`, `mobile/`, `hardware/`, `design/`, `shared/`) with **strict milestone gates**. | Single source of truth for BLE GATT schema and 20-phrase benchmark corpus. |
 
@@ -85,24 +85,24 @@ Because physical hardware components are currently being sourced, this plan exec
 
 ---
 
-### Milestone 4: Hardware Bring-Up, Pi Firmware & Enclosure Fit (`M4`)
+### Milestone 4: Hardware Bring-Up, `ESP32-P4` Firmware & Enclosure Fit (`M4`)
 *(Executed once ordered hardware parts arrive)*
 
-*Goal: Assemble hardware on bench/perfboard, tune `Moonshine Tiny` & Pi OS boot on Pi Zero 2 W, and validate physical enclosure.*
+*Goal: Assemble hardware on bench/perfboard, tune `esp32-pie-asr` & `ESP-IDF` on **FireBeetle 2 ESP32-P4 (`DFR1172`)** with **4 GB HIKVISION microSDHC**, and validate physical enclosure.*
 
-- Hardware HAL drivers (`gpiod` edge interrupts, GPIO PWM coin motor driver, ALSA `INMP441` I2S DTOverlay capture, `luma.oled` `SH1106` driver).
-- `firmware/scripts/setup_pi.sh` & `firmware/systemd/anjaneya.service`: Raspberry Pi OS Lite 64-bit boot trimming (`≤ 15s` cold boot), persistent `/data/logs.db` partition, and `Moonshine Tiny` RAM/latency verification (`< 512 MB` total RSS, `≤ 1.5s` median STT; `Sherpa-ONNX` INT8 fallback if needed).
-- Caliper-measure sourced boards, LiPo pouch, and wired stack dimensions, author `hardware/enclosure/anjaneya_case.scad` directly from exact measurements, 3D print, and assemble handheld unit.
-- **Gate 4 Exit Criteria**: Spoken 20-phrase `INMP441` test hits `≤ 1.5s` median STT on Pi Zero 2 W; haptic alerts trigger within `< 200ms` jitter; `10×` abrupt SPDT power-cut tests yield `0` lost SQLite entries.
+- Hardware HAL drivers (`GPIO20` ISR button, `GPIO21` `LEDC` PWM coin motor driver, onboard PDM mic I2S/DMA capture, `u8g2` / `esp_lcd` `SH1106` I2C on `GPIO7/8`, `SDMMC` `4 GB` FAT32 queue).
+- `firmware/esp32_p4/` (ESP-IDF `esp32p4` rev `v1.0` @ `360 MHz` + `esp_hosted` `ESP32-C6`): `≤ 3–5s` cold boot (loading `~27 MB` `esp32-pie-asr` weights from microSD into `32 MB` PSRAM) and on-chip phone-free open-vocab ASR latency/memory verification (`32 MB` PSRAM budget).
+- Caliper-measure sourced `DFR1172`, `SH1106`, LiPo pouch, and wired stack dimensions, author `hardware/enclosure/anjaneya_case.scad` directly from exact measurements, 3D print, and assemble handheld unit.
+- **Gate 4 Exit Criteria**: Spoken 20-phrase test on `DFR1172` hits `< 1.0×` real-time (`≤ 2s` post-release transcript visible on OLED); haptic alerts trigger within `< 200ms` jitter; `10×` abrupt SPDT power-cut tests yield `0` lost microSD log entries.
 
 ---
 
 ### Milestone 5: End-to-End BLE GATT Sync, Security Hardening & Gym Field Validation (`M5`)
-*Goal: Connect physical handheld to Moto G54 5G over BLE, enable security + OverlayFS, and pass real-world gym & kitchen acceptance tests.*
+*Goal: Connect physical handheld to Moto G54 5G over BLE, enable security + storage hardening, and pass real-world gym & kitchen acceptance tests.*
 
-- **Pi BlueZ D-Bus GATT Server** (`ble_server.py`) + **Flutter `RealBleSyncRepository`** (`flutter_blue_plus`) implementing `shared/protocol/ble_gatt_spec.json`: `SYNC_STATUS`, `TIME_SYNC`, chunked `LOG_STREAM` + CRC16, two-phase `ACK:<max_seq_id>`.
+- **ESP32-C6 NimBLE GATT Server** (`esp_hosted` SDIO co-processor) + **Flutter `RealBleSyncRepository`** (`flutter_blue_plus`) implementing `shared/protocol/ble_gatt_spec.json`: `SYNC_STATUS`, `TIME_SYNC`, chunked `LOG_STREAM` + CRC16, two-phase `ACK:<max_seq_id>`.
 - **Stage 1 (Open GATT Bring-Up)**: Verify E2E transfer + `10×` simulated mid-sync BLE disconnects (`0` duplicate/lost logs).
-- **Stage 2 (Hardening)**: Enable BlueZ **Just Works / Numeric Comparison BLE bonding** + lock Pi OS rootfs into **Read-Only OverlayFS** (`/data` remains persistent RW).
+- **Stage 2 (Hardening)**: Enable NimBLE **Just Works / Numeric Comparison BLE bonding** + power-loss-safe FAT32 journal rotation on the `4 GB` microSD.
 - **Gate 5 (`v1.0` Acceptance Gate)**: Complete a full `60–90 min` phone-free gym workout + full day of Indian meals with the enclosed device, sync over BLE to Moto G54 5G (`≤ 30s` turnaround), and confirm `≥ 20%` battery reserve remaining.
 
 ---
