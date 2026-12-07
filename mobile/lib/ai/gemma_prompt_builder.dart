@@ -11,7 +11,7 @@ Schemas:
 Rules:
 1. Convert number words ("one"=1,"two"=2,"three"=3,"six"=6,"eight"=8,"ten"=10,"twelve"=12,"sixty"=60) and fix typos ("dumbell"->"Dumbbell","barbel"->"Barbell","turdal"->"Toor Dal","panir burji"->"Paneer Bhurji").
 2. Keep full exercise modifiers (Romanian, Cable, Overhead, Incline, Seated).
-3. For meals, extract EVERY distinct food and drink into items[]; split phrases joined by commas, "with", "in", or "and" (e.g. "A in B and C" or "A with B" MUST produce separate items for A, B, and C).
+3. For meals, extract EVERY distinct food/drink (separated by quantities, commas, "with", "in", or "and") into items[]. Keep multi-word dish names together as 1 item instead of splitting one dish into two items.
 
 Examples:
 In: "lat pull down set two 45 kg 12 reps"
@@ -19,6 +19,10 @@ Out: {"type":"workout","workout":{"exercise_name":"Lat Pulldown","set_number":2,
 In: "lunch 150g chicken with 100g curd and 1 chapati"
 Out: {"type":"diet","meal_slot":"lunch","items":[{"item_name":"Grilled Chicken","quantity_label":"150 g","kcal":248,"protein_g":46.5,"carbs_g":0,"fat_g":5.4},{"item_name":"Curd","quantity_label":"100 g","kcal":62,"protein_g":3.5,"carbs_g":4.7,"fat_g":3},{"item_name":"Home Chapati","quantity_label":"1 pc","kcal":110,"protein_g":3.2,"carbs_g":20,"fat_g":2}]}
 ''';
+
+  static String _formatStaples(List<PersonalStaple> staples) => staples.isEmpty
+      ? 'None'
+      : staples.map((s) => '"${s.triggerPhrase}": ${s.definitionText}').join('\n');
 
   static String buildExtractionPrompt({
     required String rawSttText,
@@ -67,13 +71,51 @@ Out:
     final clipped = invalidOutput.length > 400
         ? '${invalidOutput.substring(0, 400)}...'
         : invalidOutput;
+    final lowerErr = parseError.toLowerCase();
+    final isDietRepair = invalidOutput.contains('"diet"') ||
+        lowerErr.contains('diet') ||
+        lowerErr.contains('meal_slot') ||
+        lowerErr.contains('items');
+    final isWorkoutRepair = !isDietRepair &&
+        (invalidOutput.contains('"workout"') ||
+            lowerErr.contains('workout') ||
+            lowerErr.contains('exercise') ||
+            lowerErr.contains('reps') ||
+            lowerErr.contains('weight'));
+
+    // Keep repair scoped to the detected domain and end with In:/Out: so small models
+    // do not echo examples from another domain after trailing prompt instructions.
+    final String domainGuide;
+    if (isDietRepair) {
+      domainGuide = '''
+Extract voice diet log into STRICT JSON ONLY (no markdown).
+Schema: {"type":"diet","meal_slot":"breakfast|lunch|dinner|snacks","items":[{"item_name":"<str>","quantity_label":"<str>","kcal":<num>,"protein_g":<num>,"carbs_g":<num>,"fat_g":<num>}]}
+Rule: Extract EVERY separate food/drink into items[]. Keep multi-word dish names together as 1 item.
+Staples:
+${_formatStaples(staples)}''';
+    } else if (isWorkoutRepair) {
+      domainGuide = '''
+Extract voice workout set into STRICT JSON ONLY (no markdown).
+Schema: {"type":"workout","workout":{"exercise_name":"<str>","set_number":<int>=1,"weight_kg":<num>=0,"reps":<int>=1}}
+Rule: Keep full exercise modifiers and convert number words to digits.''';
+    } else {
+      domainGuide = '''
+Extract voice fitness/diet text into STRICT JSON ONLY (no markdown).
+Schemas:
+- Workout: {"type":"workout","workout":{"exercise_name":"<str>","set_number":<int>=1,"weight_kg":<num>=0,"reps":<int>=1}}
+- Diet: {"type":"diet","meal_slot":"breakfast|lunch|dinner|snacks","items":[{"item_name":"<str>","quantity_label":"<str>","kcal":<num>,"protein_g":<num>,"carbs_g":<num>,"fat_g":<num>}]}
+Staples:
+${_formatStaples(staples)}''';
+    }
+
     return '''
-${buildExtractionPrompt(rawSttText: rawSttText, staples: staples)}
+$domainGuide
 
-Previous output failed ($parseError):
-$clipped
+Fix the previous attempt ($parseError):
+Previous output: $clipped
 
-Return ONLY a single valid JSON object matching {"type":"workout","workout":{...}} or {"type":"diet","meal_slot":...,"items":[...]}:
+In: "$rawSttText"
+Out:
 '''.trim();
   }
 }

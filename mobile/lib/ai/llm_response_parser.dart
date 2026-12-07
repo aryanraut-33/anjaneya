@@ -201,18 +201,91 @@ class LlmResponseParser {
     return null;
   }
 
-  /// Checks whether a parsed diet entry clearly omitted secondary quantified items.
+  static const Set<String> _clauseNoiseWords = {
+    'breakfast', 'lunch', 'dinner', 'snacks', 'snack',
+    'g', 'gm', 'gms', 'gram', 'grams', 'ml', 'l', 'kg', 'kgs',
+    'pc', 'pcs', 'piece', 'pieces', 'cup', 'cups', 'bowl', 'bowls',
+    'slice', 'slices', 'scoop', 'scoops', 'plate', 'serving', 'servings',
+    'tbsp', 'tsp', 'in', 'with', 'and', 'of', 'a', 'an', 'the', 'cooked',
+  };
+
+  /// Splits a spoken diet transcript into distinct quantified/connector food clauses.
+  static List<({String label, List<String> tokens})> _extractFoodClauses(
+    String rawText,
+  ) {
+    final normalized = rawText
+        .toLowerCase()
+        .replaceAll(',', '|')
+        .replaceAll(RegExp(r'\b(?:with|and)\b'), '|')
+        .replaceAllMapped(RegExp(r'(?=\b\d+(?:\.\d+)?\b)'), (_) => '|');
+
+    final clauses = <({String label, List<String> tokens})>[];
+    for (final segment in normalized.split('|')) {
+      final rawWords = segment
+          .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+          .split(RegExp(r'\s+'))
+          .where((w) =>
+              w.isNotEmpty &&
+              !_clauseNoiseWords.contains(w) &&
+              !RegExp(r'^\d+(?:\.\d+)?$').hasMatch(w))
+          .toList();
+      if (rawWords.isEmpty) continue;
+      final tokens = CorpusEvaluator.normTokens(rawWords.join(' '));
+      if (tokens.isEmpty) continue;
+      clauses.add((label: rawWords.join(' '), tokens: tokens));
+    }
+    return clauses;
+  }
+
+  /// Checks whether any spoken food/drink clause in [rawText] lacks a distinct item in [entry].
   static String? checkCompletenessError({
     required String rawText,
     required ParsedLogEntry entry,
   }) {
-    if (entry.type != 'diet' || entry.items.length >= 2) return null;
-    final quantityCount = RegExp(r'\b\d+(?:\.\d+)?\b').allMatches(rawText).length;
-    if (quantityCount < 2) return null;
+    if (entry.type != 'diet') return null;
+    final clauses = _extractFoodClauses(rawText);
+    if (clauses.length < 2) return null;
+
+    final itemTokenLists =
+        entry.items.map((i) => CorpusEvaluator.normTokens(i.itemName)).toList();
+
+    // Score every (clause, item) pair so 1-to-1 greedy assignment catches both
+    // omitted trailing foods and falsely split single dishes (e.g. "Whole Egg" + "Omelet").
+    final pairs = <({int clauseIdx, int itemIdx, int score})>[];
+    for (var c = 0; c < clauses.length; c++) {
+      for (var i = 0; i < itemTokenLists.length; i++) {
+        final overlap = CorpusEvaluator.tokenOverlapCount(
+          clauses[c].tokens,
+          itemTokenLists[i],
+        );
+        if (overlap > 0) {
+          pairs.add((clauseIdx: c, itemIdx: i, score: overlap));
+        }
+      }
+    }
+    pairs.sort((a, b) => b.score.compareTo(a.score));
+
+    final matchedClauses = <int>{};
+    final usedItems = <int>{};
+    for (final p in pairs) {
+      if (matchedClauses.contains(p.clauseIdx) || usedItems.contains(p.itemIdx)) {
+        continue;
+      }
+      matchedClauses.add(p.clauseIdx);
+      usedItems.add(p.itemIdx);
+    }
+
+    final missing = <String>[];
+    for (var c = 0; c < clauses.length; c++) {
+      if (!matchedClauses.contains(c)) {
+        missing.add(clauses[c].label);
+      }
+    }
+    if (missing.isEmpty) return null;
+
     final gotNames = entry.items.map((i) => i.itemName).join(', ');
-    return 'Incomplete diet items: input mentions $quantityCount quantified foods/drinks '
-        '(split around "with", "in", "and", commas), but items[] only returned [$gotNames]. '
-        'Extract ALL foods and drinks into items[].';
+    return 'Incomplete diet items: missing [${missing.join(', ')}] in [$gotNames]. '
+        'Do NOT split one dish into multiple items; extract EVERY food/drink into items[].';
   }
 
   static double _readNonNegativeNum(Object? raw, String field) {
@@ -316,10 +389,26 @@ class CorpusEvaluator {
     return null;
   }
 
+  static bool _tokensFuzzyEqual(String a, String b) =>
+      a == b ||
+      a.contains(b) ||
+      b.contains(a) ||
+      (a.length >= 4 && _levenshtein(a, b) <= 1);
+
+  static int tokenOverlapCount(List<String> expectedTokens, List<String> actualTokens) {
+    var count = 0;
+    for (final et in expectedTokens) {
+      if (actualTokens.any((at) => _tokensFuzzyEqual(et, at))) {
+        count++;
+      }
+    }
+    return count;
+  }
+
   /// Tolerates casing, disjoint/joined words, minor typos, and phonetic Indian/gym variants.
   static bool _nameMatches(String expected, String actual) {
-    final eTokens = _normTokens(expected);
-    final aTokens = _normTokens(actual);
+    final eTokens = normTokens(expected);
+    final aTokens = normTokens(actual);
     if (eTokens.isEmpty || aTokens.isEmpty) return false;
 
     final eCompact = eTokens.join();
@@ -330,20 +419,12 @@ class CorpusEvaluator {
       return true;
     }
 
-    var matchedTokens = 0;
-    for (final et in eTokens) {
-      final ok = aTokens.any((at) =>
-          at == et ||
-          at.contains(et) ||
-          et.contains(at) ||
-          (et.length >= 4 && _levenshtein(et, at) <= 1));
-      if (ok) matchedTokens++;
-    }
+    final matchedTokens = tokenOverlapCount(eTokens, aTokens);
     final threshold = eTokens.length <= 2 ? 1 : (eTokens.length * 0.6).ceil();
     return matchedTokens >= threshold;
   }
 
-  static List<String> _normTokens(String s) {
+  static List<String> normTokens(String s) {
     final rawTokens = s
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')

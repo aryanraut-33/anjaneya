@@ -161,5 +161,38 @@ Sure, here is the JSON:
       ),
       isNotNull,
     );
+
+    final splitDish = LlmResponseParser.parse(
+      '{"type":"diet","meal_slot":"dinner","items":[{"item_name":"Whole Egg","quantity_label":"2","kcal":140,"protein_g":12,"carbs_g":1,"fat_g":10},{"item_name":"Omelet","quantity_label":"1","kcal":140,"protein_g":12,"carbs_g":1,"fat_g":10}]}',
+      rawText: 'dinner 2 whole egg omelet 3 boiled egg whites',
+    );
+    expect(
+      LlmResponseParser.checkCompletenessError(
+        rawText: 'dinner 2 whole egg omelet 3 boiled egg whites',
+        entry: splitDish,
+      ),
+      contains('boiled egg whites'),
+    );
+
+    final novelMissing = LlmResponseParser.parse(
+      '{"type":"diet","meal_slot":"dinner","items":[{"item_name":"Grilled Salmon","quantity_label":"150 g","kcal":312,"protein_g":34,"carbs_g":0,"fat_g":18},{"item_name":"Quinoa","quantity_label":"200 g","kcal":240,"protein_g":8.8,"carbs_g":42,"fat_g":3.8}]}',
+      rawText: 'dinner 150g grilled salmon with 200g quinoa and 1 avocado',
+    );
+    expect(
+      LlmResponseParser.checkCompletenessError(
+        rawText: 'dinner 150g grilled salmon with 200g quinoa and 1 avocado',
+        entry: novelMissing,
+      ),
+      contains('avocado'),
+    );
+
+    final repairPrompt = GemmaPromptBuilder.buildRepairPrompt(
+      rawSttText: 'dinner 150g grilled salmon with 200g quinoa and 1 avocado',
+      invalidOutput: '{"type":"diet","meal_slot":"dinner","items":[{"item_name":"Grilled Salmon","quantity_label":"150 g","kcal":312,"protein_g":34,"carbs_g":0,"fat_g":18}]}',
+      parseError: 'Incomplete diet items: missing [quinoa, avocado]',
+      staples: const [],
+    );
+    expect(repairPrompt.contains('Lat Pulldown'), isFalse);
+    expect(repairPrompt.endsWith('Out:'), isTrue);
   });
 }
