@@ -65,7 +65,7 @@ class FlutterGemmaLitertlmBackend implements LocalLlmBackend {
     ).fromFile(modelPath).install();
 
     _model = await FlutterGemma.getActiveModel(
-      maxTokens: 1024,
+      maxTokens: 2048,
       preferredBackend: preferredBackend,
       // Keep speculative decoding off: mtp_drafter OpenCL stalls Moto G54 GPU and triggers ANR.
       enableSpeculativeDecoding: false,

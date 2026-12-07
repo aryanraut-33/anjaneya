@@ -64,11 +64,14 @@ Out:
     required String parseError,
     required List<PersonalStaple> staples,
   }) {
+    final clipped = invalidOutput.length > 400
+        ? '${invalidOutput.substring(0, 400)}...'
+        : invalidOutput;
     return '''
 ${buildExtractionPrompt(rawSttText: rawSttText, staples: staples)}
 
 Previous output failed ($parseError):
-$invalidOutput
+$clipped
 
 Return ONLY a single valid JSON object matching {"type":"workout","workout":{...}} or {"type":"diet","meal_slot":...,"items":[...]}:
 '''.trim();
