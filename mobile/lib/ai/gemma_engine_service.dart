@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_gemma/flutter_gemma.dart';
 import 'package:flutter_gemma_litertlm/flutter_gemma_litertlm.dart';
@@ -18,19 +19,38 @@ abstract class LocalLlmBackend {
 
 /// Live on-device Gemma 4 E2B backend backed by flutter_gemma + LiteRtLmEngine.
 class FlutterGemmaLitertlmBackend implements LocalLlmBackend {
+  FlutterGemmaLitertlmBackend({
+    this.preferredBackend = PreferredBackend.gpu,
+    this.onStreamProgress,
+  });
+
+  final PreferredBackend preferredBackend;
+  final void Function(int charsGenerated)? onStreamProgress;
+
   InferenceModel? _model;
   PreferredBackend? _activeBackend;
   static bool _engineInitialized = false;
 
   @override
   String get label =>
-      'Gemma 4 E2B (${_activeBackend?.name.toUpperCase() ?? "INIT"})';
+      'Gemma 4 E2B (${(_activeBackend ?? preferredBackend).name.toUpperCase()})';
 
   @override
   bool get isReady => _model != null;
 
   @override
   Future<void> initialize({required String modelPath}) async {
+    if (modelPath.startsWith('/sdcard/Download/') ||
+        modelPath.startsWith('/storage/emulated/0/Download/')) {
+      throw FileSystemException(
+        'Android blocks native C++ access to Downloads. Tap PICK .LITERTLM or use app files dir.',
+        modelPath,
+      );
+    }
+    if (!File(modelPath).existsSync()) {
+      throw FileSystemException('Model file not found or not readable', modelPath);
+    }
+
     if (!_engineInitialized) {
       await FlutterGemma.initialize(
         inferenceEngines: const [LiteRtLmEngine()],
@@ -45,14 +65,15 @@ class FlutterGemmaLitertlmBackend implements LocalLlmBackend {
 
     _model = await FlutterGemma.getActiveModel(
       maxTokens: 1024,
-      preferredBackend: PreferredBackend.gpu,
-      enableSpeculativeDecoding: true,
+      preferredBackend: preferredBackend,
+      // Keep speculative decoding off: mtp_drafter OpenCL stalls Moto G54 GPU and triggers ANR.
+      enableSpeculativeDecoding: false,
     );
     _activeBackend = _model?.activeBackend;
   }
 
   @override
-  Future<String> generateRaw(String prompt, {int maxOutputTokens = 384}) async {
+  Future<String> generateRaw(String prompt, {int maxOutputTokens = 256}) async {
     final model = _model;
     if (model == null) {
       throw const LlmParseException('Model is not initialized');
@@ -66,7 +87,13 @@ class FlutterGemmaLitertlmBackend implements LocalLlmBackend {
     );
     try {
       await session.addQueryChunk(Message.text(text: prompt, isUser: true));
-      final response = await session.getResponse();
+      final buffer = StringBuffer();
+      await for (final chunk in session.getResponseAsync()) {
+        buffer.write(chunk);
+        onStreamProgress?.call(buffer.length);
+        await Future<void>.delayed(Duration.zero);
+      }
+      final response = buffer.toString();
       if (response.trim().isEmpty) {
         throw const LlmParseException('Empty response from Gemma 4 E2B');
       }
@@ -277,7 +304,7 @@ class GemmaExtractionService {
       rawSttText: rawSttText,
       staples: staples,
     );
-    var rawOut = await backend.generateRaw(prompt, maxOutputTokens: 384);
+    var rawOut = await backend.generateRaw(prompt, maxOutputTokens: 256);
     try {
       final parsed = LlmResponseParser.parse(rawOut, rawText: rawSttText);
       return (entry: parsed, retried: false, rawOutput: rawOut);
@@ -288,7 +315,7 @@ class GemmaExtractionService {
         parseError: firstErr.message,
         staples: staples,
       );
-      rawOut = await backend.generateRaw(repairPrompt, maxOutputTokens: 384);
+      rawOut = await backend.generateRaw(repairPrompt, maxOutputTokens: 256);
       try {
         final retriedParsed = LlmResponseParser.parse(rawOut, rawText: rawSttText);
         return (entry: retriedParsed, retried: true, rawOutput: rawOut);
@@ -352,7 +379,7 @@ class GemmaExtractionService {
           entries: chunk.map((p) => (id: p.id, rawSttText: p.simulatedStt)).toList(),
           staples: corpus.staples,
         );
-        rawBatchOut = await backend.generateRaw(batchPrompt, maxOutputTokens: 700);
+        rawBatchOut = await backend.generateRaw(batchPrompt, maxOutputTokens: 450);
         parsedMap = LlmResponseParser.parseBatchArray(
           rawBatchOut,
           entries: chunk.map((p) => (id: p.id, rawSttText: p.simulatedStt)).toList(),

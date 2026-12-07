@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter_gemma/flutter_gemma.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ai/benchmark_models.dart';
@@ -26,10 +27,16 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
   static const Color _gold = Color(0xFFD4AF7A);
   static const Color _goldBg = Color(0xFF231D15);
 
+  static const String _defaultDeviceModelPath =
+      '/sdcard/Android/data/dev.anjaneya.anjaneya_mobile/files/gemma-4-E2B-it.litertlm';
+  static const String _filePickerCacheDir =
+      '/data/user/0/dev.anjaneya.anjaneya_mobile/cache/file_picker';
+
   BenchmarkCorpus? _corpus;
-  String _modelPath = '/sdcard/Download/gemma-4-E2B-it.litertlm';
+  String _modelPath = _defaultDeviceModelPath;
   bool _useNativeEngine = true;
-  bool _useBatchedMode = true;
+  bool _useGpuBackend = true;
+  bool _useBatchedMode = false;
   bool _running = false;
   int _totalMs = 0;
   List<BenchmarkPhraseResult> _results = const [];
@@ -38,7 +45,24 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
   @override
   void initState() {
     super.initState();
+    _resolveInitialModelPath();
     _loadCorpus();
+  }
+
+  void _resolveInitialModelPath() {
+    if (File(_defaultDeviceModelPath).existsSync()) return;
+    final cacheDir = Directory(_filePickerCacheDir);
+    if (!cacheDir.existsSync()) return;
+    try {
+      for (final entity in cacheDir.listSync(recursive: true, followLinks: false)) {
+        if (entity is File && entity.path.endsWith('.litertlm')) {
+          _modelPath = entity.path;
+          return;
+        }
+      }
+    } on FileSystemException {
+      // Fall back to default device path if cache directory is inaccessible (e.g. unit tests).
+    }
   }
 
   Future<void> _loadCorpus() async {
@@ -70,8 +94,24 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
       _statusMessage = 'Running 20-phrase corpus...';
     });
 
+    var lastStreamUpdateMs = 0;
     final LocalLlmBackend backend = widget.overrideBackend ??
-        (_useNativeEngine ? FlutterGemmaLitertlmBackend() : DryRunCorpusLlmBackend());
+        (_useNativeEngine
+            ? FlutterGemmaLitertlmBackend(
+                preferredBackend:
+                    _useGpuBackend ? PreferredBackend.gpu : PreferredBackend.cpu,
+                onStreamProgress: (chars) {
+                  if (!mounted) return;
+                  final now = DateTime.now().millisecondsSinceEpoch;
+                  if (now - lastStreamUpdateMs < 250) return;
+                  lastStreamUpdateMs = now;
+                  setState(() {
+                    _statusMessage =
+                        'Running ${_results.length + 1} / ${corpus.phrases.length} ($chars chars)...';
+                  });
+                },
+              )
+            : DryRunCorpusLlmBackend());
 
     try {
       if (_useNativeEngine && !File(_modelPath).existsSync()) {
@@ -87,7 +127,7 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
       final outcomes = await service.runCorpusBenchmark(
         corpus,
         useBatching: _useBatchedMode,
-        batchSize: 5,
+        batchSize: 3,
         onProgress: (done, total, latest) {
           if (!mounted) return;
           setState(() {
@@ -218,13 +258,41 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Batched Sync Mode (5 phrases / call)',
+                            'Accelerate on GPU (Uncheck for CPU)',
+                            style: TextStyle(color: _chalk, fontSize: 13),
+                          ),
+                          Text(
+                            _useGpuBackend
+                                ? 'GPU OpenCL delegate (speculative decoding off)'
+                                : 'CPU XNNPACK delegate',
+                            style: const TextStyle(color: _silver, fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Switch.adaptive(
+                      value: _useGpuBackend,
+                      activeThumbColor: _gold,
+                      onChanged: _running || !_useNativeEngine
+                          ? null
+                          : (v) => setState(() => _useGpuBackend = v),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Batched Sync Mode (3 phrases / call)',
                             style: TextStyle(color: _chalk, fontSize: 13),
                           ),
                           Text(
                             _useBatchedMode
-                                ? 'Cuts prompt prefill 5x for faster CPU turnaround'
-                                : '1 phrase per Gemma session',
+                                ? 'Cuts prompt prefill 3x for faster turnaround'
+                                : '1 phrase per Gemma session (safest)',
                             style: const TextStyle(color: _silver, fontSize: 11),
                           ),
                         ],
