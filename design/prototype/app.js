@@ -1137,11 +1137,18 @@
     return box;
   }
 
-  function buildSparklineSvg(values, activeIdx) {
+  function buildLineChart(weekDates, values, activeIdx, unitLabel) {
+    const wrap = makeEl('div', 'line-chart-wrap');
+    const activeVal = values[activeIdx] || 0;
+    const activeLeftPct = ((14 + (activeIdx / Math.max(1, values.length - 1)) * 292) / 320) * 100;
+    const callout = makeEl('span', 'line-chart-callout tabular', `${activeVal.toLocaleString()} ${unitLabel}`);
+    callout.style.left = `${Math.max(12, Math.min(88, activeLeftPct))}%`;
+    wrap.appendChild(callout);
+
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', '0 0 320 50');
-    svg.setAttribute('class', 'sparkline-svg');
+    svg.setAttribute('viewBox', '0 0 320 92');
+    svg.setAttribute('class', 'line-chart-svg');
     svg.setAttribute('aria-hidden', 'true');
 
     const defs = document.createElementNS(ns, 'defs');
@@ -1162,10 +1169,21 @@
     defs.appendChild(areaGrad);
     svg.appendChild(defs);
 
+    for (const gy of [20, 48, 76]) {
+      const grid = document.createElementNS(ns, 'line');
+      grid.setAttribute('x1', '10');
+      grid.setAttribute('x2', '310');
+      grid.setAttribute('y1', String(gy));
+      grid.setAttribute('y2', String(gy));
+      grid.setAttribute('stroke', 'rgba(255,255,255,0.06)');
+      grid.setAttribute('stroke-width', '1');
+      svg.appendChild(grid);
+    }
+
     const maxVal = Math.max(1, ...values);
     const pts = values.map((v, i) => ({
-      x: 12 + (i / Math.max(1, values.length - 1)) * 296,
-      y: 42 - (v / maxVal) * 32,
+      x: 14 + (i / Math.max(1, values.length - 1)) * 292,
+      y: 78 - (v / maxVal) * 60,
     }));
 
     let lineD = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
@@ -1175,7 +1193,7 @@
       const cx = ((prev.x + curr.x) / 2).toFixed(1);
       lineD += ` C ${cx} ${prev.y.toFixed(1)}, ${cx} ${curr.y.toFixed(1)}, ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
     }
-    const areaD = `${lineD} L ${pts[pts.length - 1].x.toFixed(1)} 48 L ${pts[0].x.toFixed(1)} 48 Z`;
+    const areaD = `${lineD} L ${pts[pts.length - 1].x.toFixed(1)} 84 L ${pts[0].x.toFixed(1)} 84 Z`;
 
     const area = document.createElementNS(ns, 'path');
     area.setAttribute('d', areaD);
@@ -1186,26 +1204,42 @@
     path.setAttribute('d', lineD);
     path.setAttribute('fill', 'none');
     path.setAttribute('stroke', '#E6C999');
-    path.setAttribute('stroke-width', '2.2');
+    path.setAttribute('stroke-width', '2.5');
     path.setAttribute('stroke-linecap', 'round');
     svg.appendChild(path);
 
-    const activePt = pts[Math.max(0, Math.min(pts.length - 1, activeIdx))];
-    const halo = document.createElementNS(ns, 'circle');
-    halo.setAttribute('cx', activePt.x.toFixed(1));
-    halo.setAttribute('cy', activePt.y.toFixed(1));
-    halo.setAttribute('r', '6');
-    halo.setAttribute('fill', 'rgba(212, 175, 122, 0.28)');
-    svg.appendChild(halo);
+    pts.forEach((pt, idx) => {
+      const isAct = idx === activeIdx;
+      if (isAct) {
+        const halo = document.createElementNS(ns, 'circle');
+        halo.setAttribute('cx', pt.x.toFixed(1));
+        halo.setAttribute('cy', pt.y.toFixed(1));
+        halo.setAttribute('r', '8');
+        halo.setAttribute('fill', 'rgba(212, 175, 122, 0.28)');
+        svg.appendChild(halo);
+      }
+      const dot = document.createElementNS(ns, 'circle');
+      dot.setAttribute('cx', pt.x.toFixed(1));
+      dot.setAttribute('cy', pt.y.toFixed(1));
+      dot.setAttribute('r', isAct ? '4.2' : '3');
+      dot.setAttribute('fill', isAct ? '#F5F4F0' : 'rgba(212, 175, 122, 0.8)');
+      svg.appendChild(dot);
+    });
+    wrap.appendChild(svg);
 
-    const dot = document.createElementNS(ns, 'circle');
-    dot.setAttribute('cx', activePt.x.toFixed(1));
-    dot.setAttribute('cy', activePt.y.toFixed(1));
-    dot.setAttribute('r', '3.2');
-    dot.setAttribute('fill', '#F5F4F0');
-    svg.appendChild(dot);
-
-    return svg;
+    const dayRow = makeEl('div', 'line-chart-days');
+    weekDates.forEach((wd, i) => {
+      const btn = makeEl('button', `line-day-btn ${wd.iso === state.selectedDate ? 'active' : ''}`, wd.dowShort);
+      btn.type = 'button';
+      btn.title = `${wd.header}: ${values[i].toLocaleString()} ${unitLabel}`;
+      btn.onclick = () => {
+        state.selectedDate = wd.iso;
+        renderPhone();
+      };
+      dayRow.appendChild(btn);
+    });
+    wrap.appendChild(dayRow);
+    return wrap;
   }
 
   function buildDateRibbon() {
@@ -1515,43 +1549,14 @@
       }
       th.appendChild(seg);
       trendCard.appendChild(th);
-
-      const chart = makeEl('div', 'capsule-chart');
-      weekDates.forEach((wd, i) => {
-        const val = weekValues[i];
-        const isSel = wd.iso === state.selectedDate;
-        const pct = val > 0 ? Math.max(18, Math.round((val / maxWeekVal) * 100)) : 12;
-        const col = makeEl('button', `capsule-col ${isSel ? 'active' : ''} ${val === 0 ? 'rest' : ''}`);
-        col.type = 'button';
-        col.title = `${wd.header}: ${val.toLocaleString()} ${state.chartMetric === 'volume' ? 'kg' : 'kcal'}`;
-
-        if (isSel) {
-          const callout = makeEl(
-            'span',
-            'capsule-callout tabular',
-            `${val.toLocaleString()}${state.chartMetric === 'volume' ? ' kg' : ' kcal'}`
-          );
-          col.appendChild(callout);
-        }
-
-        const track = makeEl('div', 'capsule-track');
-        const fill = makeEl('div', 'capsule-fill');
-        fill.style.height = `${pct}%`;
-        track.appendChild(fill);
-        col.appendChild(track);
-        col.appendChild(makeEl('span', 'capsule-dow', wd.dowShort));
-
-        col.onclick = () => {
-          state.selectedDate = wd.iso;
-          renderPhone();
-        };
-        chart.appendChild(col);
-      });
-      trendCard.appendChild(chart);
-
-      const sparkWrap = makeEl('div', 'sparkline-wrap');
-      sparkWrap.appendChild(buildSparklineSvg(weekValues, activeWeekIdx));
-      trendCard.appendChild(sparkWrap);
+      trendCard.appendChild(
+        buildLineChart(
+          weekDates,
+          weekValues,
+          activeWeekIdx,
+          state.chartMetric === 'volume' ? 'kg' : 'kcal'
+        )
+      );
       el.phoneViewport.appendChild(trendCard);
     } else if (state.activeTab === 'workouts') {
       const hdr = makeEl('div', 'phone-header');
@@ -1685,10 +1690,10 @@
       }
 
       const slotThumbs = {
-        breakfast: ['assets/img/photo-f83080862-960.jpg', 'Oatmeal breakfast bowl'],
-        lunch: ['assets/img/photo-f40816254-960.jpg', 'Indian dal in steel bowl'],
-        dinner: ['assets/img/photo-f40816254-960.jpg', 'Dinner meal'],
-        snacks: ['assets/img/photo-f83080862-960.jpg', 'Snack bowl'],
+        breakfast: ['assets/img/meal-breakfast.jpg', 'Oatmeal, berries, yogurt and nuts breakfast bowls'],
+        lunch: ['assets/img/meal-lunch.jpg', 'Grilled chicken, tomatoes, cucumber and quinoa lunch bowl'],
+        snacks: ['assets/img/meal-snacks.jpg', 'Fresh fruits, mixed nuts and healthy snacks spread'],
+        dinner: ['assets/img/meal-dinner.jpg', 'Paneer and chickpea curry with chapati and raita'],
       };
 
       for (const slot of ['breakfast', 'lunch', 'dinner', 'snacks']) {

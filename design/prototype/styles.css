@@ -815,19 +815,20 @@ button.pill:hover {
   line-height: 1;
 }
 
-/* Interactive Capsule Bar Chart + Floating Peak Callout + Sparkline */
+/* Interactive Line Chart + Floating Peak Callout */
 .segmented-toggle {
   display: inline-flex;
+  align-items: center;
   padding: 3px;
   border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border-structural);
-  gap: 2px;
+  gap: 3px;
 }
 
 .seg-btn {
   min-height: 28px;
-  padding: 3px 10px;
+  padding: 4px 12px;
   border-radius: var(--radius-pill);
   border: none;
   background: transparent;
@@ -835,7 +836,11 @@ button.pill:hover {
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
+  line-height: 1;
   letter-spacing: 0.05em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   transition: background-color 160ms var(--ease-fluid), color 160ms var(--ease-fluid);
 }
@@ -845,98 +850,62 @@ button.pill:hover {
   color: var(--bg-canvas);
 }
 
-.capsule-chart {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-  align-items: end;
-  padding-top: 26px;
+.line-chart-wrap {
   position: relative;
+  padding-top: 24px;
 }
 
-.capsule-col {
-  background: transparent;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  position: relative;
-}
-
-.capsule-track {
-  width: 22px;
-  height: 78px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  display: flex;
-  align-items: flex-end;
-  padding: 2px;
-  position: relative;
-  transition: border-color 160ms var(--ease-fluid);
-}
-
-.capsule-col:hover .capsule-track {
-  border-color: var(--border-gold-soft);
-}
-
-.capsule-fill {
+.line-chart-svg {
   width: 100%;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(212, 175, 122, 0.45) 0%, rgba(159, 123, 75, 0.25) 100%);
-  transition: height 280ms var(--ease-fluid), background 180ms var(--ease-fluid), box-shadow 180ms var(--ease-fluid);
+  height: 92px;
+  display: block;
+  overflow: visible;
 }
 
-.capsule-col.active .capsule-fill {
-  background: linear-gradient(180deg, #F0D6AB 0%, #D4AF7A 58%, #9F7B4B 100%);
-  box-shadow: 0 0 18px rgba(212, 175, 122, 0.48);
-}
-
-.capsule-col.rest .capsule-fill {
-  background: rgba(255, 255, 255, 0.10);
-}
-
-.capsule-callout {
+.line-chart-callout {
   position: absolute;
-  top: -24px;
-  left: 50%;
+  top: 0;
   transform: translateX(-50%);
   background: var(--text-primary);
   color: var(--bg-canvas);
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 999px;
   white-space: nowrap;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
 }
 
-.capsule-dow {
+.line-chart-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.line-day-btn {
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  border-radius: 8px;
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
   color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 160ms var(--ease-fluid), background-color 160ms var(--ease-fluid);
 }
 
-.capsule-col.active .capsule-dow {
+.line-day-btn:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.line-day-btn.active {
   color: var(--accent-gold-bright);
-}
-
-.sparkline-wrap {
-  margin-top: 4px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.sparkline-svg {
-  width: 100%;
-  height: 48px;
-  display: block;
-  overflow: visible;
+  background: rgba(212, 175, 122, 0.14);
 }
 
 /* Horizontal Fluid Date Ribbon (Reference Screenshot Pattern) */
