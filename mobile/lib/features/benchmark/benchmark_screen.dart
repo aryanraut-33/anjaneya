@@ -147,7 +147,7 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'BYOK GEMINI 3.5 FLASH OR DRY-RUN',
+                  'BYOK GEMINI 3.1 FLASH-LITE OR DRY-RUN',
                   style: TextStyle(color: _silver, fontSize: 11, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
@@ -180,12 +180,12 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Use Live Gemini 3.5 Flash (BYOK)',
+                            'Use Live Gemini 3.1 Flash-Lite (BYOK)',
                             style: TextStyle(color: _chalk, fontSize: 13),
                           ),
                           Text(
                             _useCloudApi
-                                ? 'Calls Gemini 3.5 Flash with your API key'
+                                ? 'Calls Gemini 3.1 Flash-Lite with your API key'
                                 : 'Dry-run corpus parser verification mode',
                             style: const TextStyle(color: _silver, fontSize: 11),
                           ),

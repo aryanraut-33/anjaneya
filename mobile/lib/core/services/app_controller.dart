@@ -45,7 +45,7 @@ class NutritionTargets {
 
 /// Top-level application coordinator owning the local SQLite database,
 /// offline Whisper Base EN STT service, deterministic workout/staple fast-path,
-/// BYOK Gemini 3.5 Flash meal extraction queue, and rest timer engine.
+/// BYOK Gemini 3.1 Flash-Lite meal extraction queue, and rest timer engine.
 class AppController extends ChangeNotifier {
   AppController({
     AppDatabase? database,

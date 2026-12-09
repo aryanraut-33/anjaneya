@@ -36,7 +36,7 @@ class SettingsScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Stored locally on this phone only. Used strictly for complex / non-staple meals via Gemini 3.5 Flash.',
+              'Stored locally on this phone only. Used strictly for complex / non-staple meals via Gemini 3.1 Flash-Lite.',
               style: AnjaneyaTypography.bodyMuted,
             ),
             const SizedBox(height: AnjaneyaSpace.md),
@@ -259,7 +259,7 @@ class SettingsScreen extends StatelessWidget {
             const _Hairline(),
             _ActionRow(
               title: 'Gemini API Key (BYOK)',
-              subtitle: 'Gemini 3.5 Flash · Non-staple meals only',
+              subtitle: 'Gemini 3.1 Flash-Lite · Non-staple meals only',
               trailing: _maskApiKey(controller.cloudApiKey),
               accentTrailing: controller.hasCloudApiKey,
               dangerTrailing: !controller.hasCloudApiKey,
