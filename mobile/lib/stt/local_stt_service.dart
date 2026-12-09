@@ -25,11 +25,14 @@ class SttModelConfig {
     this.whisperLanguage = 'en',
   });
 
+  static const String moonshineSubdir = 'stt/sherpa-onnx-moonshine-base-en-int8';
+  static const String whisperSubdir = 'stt/sherpa-onnx-whisper-base.en';
+
   static const String defaultMoonshineDir =
-      '/sdcard/Android/data/dev.anjaneya.anjaneya_mobile/files/stt/sherpa-onnx-moonshine-base-en-int8';
+      '/data/user/0/dev.anjaneya.anjaneya_mobile/files/$moonshineSubdir';
 
   static const String defaultWhisperDir =
-      '/sdcard/Android/data/dev.anjaneya.anjaneya_mobile/files/stt/sherpa-onnx-whisper-base.en';
+      '/data/user/0/dev.anjaneya.anjaneya_mobile/files/$whisperSubdir';
 
   final SttModelKind kind;
   final String modelDir;

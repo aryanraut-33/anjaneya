@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_gemma/flutter_gemma.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../ai/benchmark_models.dart';
 import '../../ai/gemma_engine_service.dart';
@@ -87,9 +90,70 @@ class _SpokenSttSpikeTabState extends State<SpokenSttSpikeTab> {
 
   final List<_SpokenTrialRecord> _trials = [];
 
-  String get _activeModelDir => _selectedKind == SttModelKind.moonshineBase
-      ? SttModelConfig.defaultMoonshineDir
-      : SttModelConfig.defaultWhisperDir;
+  String? _supportBaseDir;
+
+  String get _activeModelDir {
+    final subdir = _selectedKind == SttModelKind.moonshineBase
+        ? SttModelConfig.moonshineSubdir
+        : SttModelConfig.whisperSubdir;
+    if (_supportBaseDir != null) {
+      return '$_supportBaseDir/$subdir';
+    }
+    return _selectedKind == SttModelKind.moonshineBase
+        ? SttModelConfig.defaultMoonshineDir
+        : SttModelConfig.defaultWhisperDir;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _resolveSupportDir();
+  }
+
+  Future<void> _resolveSupportDir() async {
+    try {
+      final dir = await getApplicationSupportDirectory();
+      if (!mounted) return;
+      setState(() => _supportBaseDir = dir.path);
+    } catch (_) {
+      // Keep default path in headless widget tests.
+    }
+  }
+
+  Future<void> _importModelFilesFromDownloads() async {
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        allowMultiple: true,
+        type: FileType.any,
+      );
+      if (picked == null || picked.files.isEmpty) return;
+
+      final targetDir = Directory(_activeModelDir);
+      if (!await targetDir.exists()) {
+        await targetDir.create(recursive: true);
+      }
+
+      var copiedCount = 0;
+      for (final file in picked.files) {
+        final srcPath = file.path;
+        if (srcPath == null) continue;
+        final fileName = file.name;
+        await File(srcPath).copy('${targetDir.path}/$fileName');
+        copiedCount += 1;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _statusNote = 'Imported $copiedCount file(s) into app storage. Loading model...';
+      });
+      await _initStt();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _statusNote = 'Import error: $e';
+      });
+    }
+  }
 
   BenchmarkPhrase? get _currentPhrase {
     final phrases = widget.corpus?.phrases;
@@ -417,24 +481,39 @@ class _SpokenSttSpikeTabState extends State<SpokenSttSpikeTab> {
                 ),
               ),
               const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: _initializingStt ? null : _initStt,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _gold,
-                    side: const BorderSide(color: _gold),
-                    minimumSize: const Size.fromHeight(44),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _initializingStt ? null : _importModelFilesFromDownloads,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _chalk,
+                        side: const BorderSide(color: _border),
+                        minimumSize: const Size.fromHeight(44),
+                      ),
+                      child: const Text('PICK FILES'),
+                    ),
                   ),
-                  child: Text(
-                    _initializingStt
-                        ? 'LOADING ONNX...'
-                        : _sttService.isInitialized &&
-                                _sttService.activeConfig?.kind == _selectedKind
-                            ? 'RELOAD MODEL (${_sttLoadMs ?? 0} ms)'
-                            : 'LOAD ${_selectedKind.displayName.toUpperCase()}',
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _initializingStt ? null : _initStt,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _gold,
+                        side: const BorderSide(color: _gold),
+                        minimumSize: const Size.fromHeight(44),
+                      ),
+                      child: Text(
+                        _initializingStt
+                            ? 'LOADING...'
+                            : _sttService.isInitialized &&
+                                    _sttService.activeConfig?.kind == _selectedKind
+                                ? 'RELOAD (${_sttLoadMs ?? 0}ms)'
+                                : 'LOAD MODEL',
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
               const SizedBox(height: 6),
               Row(

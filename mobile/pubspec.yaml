@@ -38,6 +38,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   flutter_gemma: ^1.11.4
   flutter_gemma_litertlm: ^1.8.6
+  path_provider: ^2.1.5
   record: ^6.1.2
   sherpa_onnx: ^1.12.23
 
