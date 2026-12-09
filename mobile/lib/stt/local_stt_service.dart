@@ -2,17 +2,17 @@ import 'dart:typed_data';
 
 /// Supported offline acoustic model families behind [LocalSttService].
 enum SttModelKind {
-  /// Primary locked model: Moonshine Base (int8 ONNX, variable-length RoPE).
-  moonshineBase,
-
-  /// Fallback model: OpenAI Whisper (int8 ONNX via sherpa_onnx).
+  /// Primary offline model: OpenAI Whisper Base EN (int8 ONNX via sherpa_onnx).
   whisper,
+
+  /// Experimental open-weights candidate: Qwen3-ASR 0.6B (int8 ONNX via sherpa_onnx).
+  qwen3Asr,
 }
 
 extension SttModelKindLabel on SttModelKind {
   String get displayName => switch (this) {
-        SttModelKind.moonshineBase => 'Moonshine Base (int8)',
-        SttModelKind.whisper => 'Whisper Fallback (int8)',
+        SttModelKind.whisper => 'Whisper Base EN (int8)',
+        SttModelKind.qwen3Asr => 'Qwen3-ASR 0.6B (int8)',
       };
 }
 
@@ -25,14 +25,15 @@ class SttModelConfig {
     this.whisperLanguage = 'en',
   });
 
-  static const String moonshineSubdir = 'stt/sherpa-onnx-moonshine-base-en-int8';
   static const String whisperSubdir = 'stt/sherpa-onnx-whisper-base.en';
-
-  static const String defaultMoonshineDir =
-      '/data/user/0/dev.anjaneya.anjaneya_mobile/files/$moonshineSubdir';
+  static const String qwen3AsrSubdir =
+      'stt/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25';
 
   static const String defaultWhisperDir =
       '/data/user/0/dev.anjaneya.anjaneya_mobile/files/$whisperSubdir';
+
+  static const String defaultQwen3AsrDir =
+      '/data/user/0/dev.anjaneya.anjaneya_mobile/files/$qwen3AsrSubdir';
 
   final SttModelKind kind;
   final String modelDir;
@@ -55,20 +56,18 @@ class SttModelConfig {
 /// Resolved ONNX model asset paths inside a local model directory.
 class ResolvedSttModelFiles {
   const ResolvedSttModelFiles({
-    required this.tokens,
     required this.encoder,
-    this.preprocessor,
-    this.uncachedDecoder,
-    this.cachedDecoder,
-    this.whisperDecoder,
+    required this.decoder,
+    this.tokens = '',
+    this.convFrontend,
+    this.tokenizerDir,
   });
 
-  final String tokens;
   final String encoder;
-  final String? preprocessor;
-  final String? uncachedDecoder;
-  final String? cachedDecoder;
-  final String? whisperDecoder;
+  final String decoder;
+  final String tokens;
+  final String? convFrontend;
+  final String? tokenizerDir;
 }
 
 /// Result of a single offline speech-to-text decode.
@@ -124,12 +123,13 @@ int pcm16DurationMs(int byteLength, {int sampleRate = 16000}) {
 }
 
 /// Resolves required ONNX filenames from a directory listing for either
-/// Moonshine Base or Whisper models, preferring int8 quantized files when
+/// Whisper Base or Qwen3-ASR 0.6B, preferring int8 quantized files when
 /// multiple precisions coexist.
 ResolvedSttModelFiles resolveSttModelFiles({
   required String modelDir,
   required SttModelKind kind,
   required List<String> fileNames,
+  List<String> dirNames = const [],
 }) {
   final normalizedDir =
       modelDir.endsWith('/') ? modelDir.substring(0, modelDir.length - 1) : modelDir;
@@ -146,45 +146,40 @@ ResolvedSttModelFiles resolveSttModelFiles({
     return '$normalizedDir/${matches.first}';
   }
 
-  final tokens = pick((f) => f.endsWith('tokens.txt'));
-  if (tokens == null) {
-    throw StateError('Missing tokens.txt in $modelDir');
-  }
-
-  if (kind == SttModelKind.moonshineBase) {
-    final preprocessor = pick((f) => f.contains('preprocess') && f.endsWith('.onnx'));
-    final encoder = pick((f) => f.contains('encode') && f.endsWith('.onnx'));
-    final uncachedDecoder =
-        pick((f) => f.contains('uncached') && f.endsWith('.onnx'));
-    final cachedDecoder = pick(
-      (f) => f.contains('cached') && !f.contains('uncached') && f.endsWith('.onnx'),
-    );
+  if (kind == SttModelKind.qwen3Asr) {
+    final convFrontend =
+        pick((f) => f.contains('conv_frontend') && f.endsWith('.onnx'));
+    final encoder = pick((f) => f.contains('encoder') && f.endsWith('.onnx'));
+    final decoder = pick((f) => f.contains('decoder') && f.endsWith('.onnx'));
+    final hasTokenizerDir =
+        dirNames.any((d) => d.toLowerCase() == 'tokenizer');
 
     final missing = <String>[
-      if (preprocessor == null) 'preprocess.onnx',
-      if (encoder == null) 'encode.int8.onnx',
-      if (uncachedDecoder == null) 'uncached_decode.int8.onnx',
-      if (cachedDecoder == null) 'cached_decode.int8.onnx',
+      if (convFrontend == null) 'conv_frontend.onnx',
+      if (encoder == null) 'encoder.int8.onnx',
+      if (decoder == null) 'decoder.int8.onnx',
+      if (!hasTokenizerDir) 'tokenizer/',
     ];
     if (missing.isNotEmpty) {
       throw StateError(
-        'Incomplete Moonshine model in $modelDir. Missing: ${missing.join(', ')}',
+        'Incomplete Qwen3-ASR model in $modelDir. Missing: ${missing.join(', ')}',
       );
     }
 
     return ResolvedSttModelFiles(
-      tokens: tokens,
-      preprocessor: preprocessor,
+      convFrontend: convFrontend,
       encoder: encoder!,
-      uncachedDecoder: uncachedDecoder,
-      cachedDecoder: cachedDecoder,
+      decoder: decoder!,
+      tokenizerDir: '$normalizedDir/tokenizer',
     );
   }
 
-  // Whisper fallback
+  // Whisper
+  final tokens = pick((f) => f.endsWith('tokens.txt'));
   final encoder = pick((f) => f.contains('encoder') && f.endsWith('.onnx'));
   final decoder = pick((f) => f.contains('decoder') && f.endsWith('.onnx'));
   final missing = <String>[
+    if (tokens == null) '*-tokens.txt',
     if (encoder == null) '*-encoder.int8.onnx',
     if (decoder == null) '*-decoder.int8.onnx',
   ];
@@ -195,8 +190,8 @@ ResolvedSttModelFiles resolveSttModelFiles({
   }
 
   return ResolvedSttModelFiles(
-    tokens: tokens,
+    tokens: tokens!,
     encoder: encoder!,
-    whisperDecoder: decoder,
+    decoder: decoder!,
   );
 }

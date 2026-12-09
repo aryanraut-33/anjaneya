@@ -71,7 +71,7 @@ class _SpokenSttSpikeTabState extends State<SpokenSttSpikeTab> {
   final SherpaOnnxSttService _sttService = SherpaOnnxSttService();
   final PttAudioRecorder _recorder = PttAudioRecorder();
 
-  SttModelKind _selectedKind = SttModelKind.moonshineBase;
+  SttModelKind _selectedKind = SttModelKind.whisper;
   bool _initializingStt = false;
   bool _isHoldingMic = false;
   bool _isTranscribing = false;
@@ -93,15 +93,15 @@ class _SpokenSttSpikeTabState extends State<SpokenSttSpikeTab> {
   String? _supportBaseDir;
 
   String get _activeModelDir {
-    final subdir = _selectedKind == SttModelKind.moonshineBase
-        ? SttModelConfig.moonshineSubdir
-        : SttModelConfig.whisperSubdir;
+    final subdir = _selectedKind == SttModelKind.whisper
+        ? SttModelConfig.whisperSubdir
+        : SttModelConfig.qwen3AsrSubdir;
     if (_supportBaseDir != null) {
       return '$_supportBaseDir/$subdir';
     }
-    return _selectedKind == SttModelKind.moonshineBase
-        ? SttModelConfig.defaultMoonshineDir
-        : SttModelConfig.defaultWhisperDir;
+    return _selectedKind == SttModelKind.whisper
+        ? SttModelConfig.defaultWhisperDir
+        : SttModelConfig.defaultQwen3AsrDir;
   }
 
   @override
@@ -438,11 +438,11 @@ class _SpokenSttSpikeTabState extends State<SpokenSttSpikeTab> {
                 children: [
                   Expanded(
                     child: ChoiceChip(
-                      label: const Text('Moonshine Base'),
-                      selected: _selectedKind == SttModelKind.moonshineBase,
+                      label: const Text('Whisper Base'),
+                      selected: _selectedKind == SttModelKind.whisper,
                       selectedColor: _goldBg,
                       labelStyle: TextStyle(
-                        color: _selectedKind == SttModelKind.moonshineBase
+                        color: _selectedKind == SttModelKind.whisper
                             ? _gold
                             : _silver,
                         fontWeight: FontWeight.w600,
@@ -450,23 +450,27 @@ class _SpokenSttSpikeTabState extends State<SpokenSttSpikeTab> {
                       onSelected: _initializingStt
                           ? null
                           : (_) => setState(
-                                () => _selectedKind = SttModelKind.moonshineBase,
+                                () => _selectedKind = SttModelKind.whisper,
                               ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: ChoiceChip(
-                      label: const Text('Whisper Fallback'),
-                      selected: _selectedKind == SttModelKind.whisper,
+                      label: const Text('Qwen3-ASR 0.6B'),
+                      selected: _selectedKind == SttModelKind.qwen3Asr,
                       selectedColor: _goldBg,
                       labelStyle: TextStyle(
-                        color: _selectedKind == SttModelKind.whisper ? _gold : _silver,
+                        color: _selectedKind == SttModelKind.qwen3Asr
+                            ? _gold
+                            : _silver,
                         fontWeight: FontWeight.w600,
                       ),
                       onSelected: _initializingStt
                           ? null
-                          : (_) => setState(() => _selectedKind = SttModelKind.whisper),
+                          : (_) => setState(
+                                () => _selectedKind = SttModelKind.qwen3Asr,
+                              ),
                     ),
                   ),
                 ],

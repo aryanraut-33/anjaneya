@@ -11,7 +11,7 @@ import 'local_stt_service.dart';
 /// background worker [Isolate].
 ///
 /// Keeping the [sherpa_onnx.OfflineRecognizer] resident in a worker isolate
-/// avoids both UI-thread jank and repeated ~120 MB cold-loads between gym sets.
+/// avoids both UI-thread jank and repeated cold-loads between gym sets.
 class SherpaOnnxSttService implements LocalSttService {
   Isolate? _isolate;
   SendPort? _workerPort;
@@ -38,20 +38,26 @@ class SherpaOnnxSttService implements LocalSttService {
     if (!await dir.exists()) {
       throw StateError(
         'STT model directory not found: ${config.modelDir}\n'
-        'Push the model folder via ADB first.',
+        'Push the model folder into app storage first.',
       );
     }
 
-    final fileNames = await dir
-        .list(followLinks: false)
-        .where((e) => e is File)
-        .map((e) => e.path.split(Platform.pathSeparator).last)
-        .toList();
+    final fileNames = <String>[];
+    final dirNames = <String>[];
+    await for (final entity in dir.list(followLinks: false)) {
+      final name = entity.path.split(Platform.pathSeparator).last;
+      if (entity is File) {
+        fileNames.add(name);
+      } else if (entity is Directory) {
+        dirNames.add(name);
+      }
+    }
 
     final resolved = resolveSttModelFiles(
       modelDir: config.modelDir,
       kind: config.kind,
       fileNames: fileNames,
+      dirNames: dirNames,
     );
 
     final receivePort = ReceivePort();
@@ -86,10 +92,9 @@ class SherpaOnnxSttService implements LocalSttService {
       'kind': config.kind.name,
       'tokens': resolved.tokens,
       'encoder': resolved.encoder,
-      'preprocessor': resolved.preprocessor,
-      'uncachedDecoder': resolved.uncachedDecoder,
-      'cachedDecoder': resolved.cachedDecoder,
-      'whisperDecoder': resolved.whisperDecoder,
+      'decoder': resolved.decoder,
+      'convFrontend': resolved.convFrontend,
+      'tokenizerDir': resolved.tokenizerDir,
       'whisperLanguage': config.whisperLanguage,
       'numThreads': config.numThreads,
     });
@@ -205,21 +210,23 @@ void _sttWorkerMain(SendPort mainPort) {
         recognizer?.free();
         recognizer = null;
 
-        final kind = raw['kind'] as String? ?? SttModelKind.moonshineBase.name;
-        final tokens = raw['tokens'] as String;
+        final kind = raw['kind'] as String? ?? SttModelKind.whisper.name;
         final encoder = raw['encoder'] as String;
+        final decoder = raw['decoder'] as String;
         final numThreads = raw['numThreads'] as int? ?? 2;
 
         final sherpa_onnx.OfflineModelConfig modelConfig;
-        if (kind == SttModelKind.moonshineBase.name) {
+        if (kind == SttModelKind.qwen3Asr.name) {
           modelConfig = sherpa_onnx.OfflineModelConfig(
-            moonshine: sherpa_onnx.OfflineMoonshineModelConfig(
-              preprocessor: raw['preprocessor'] as String,
+            qwen3Asr: sherpa_onnx.OfflineQwen3AsrModelConfig(
+              convFrontend: raw['convFrontend'] as String,
               encoder: encoder,
-              uncachedDecoder: raw['uncachedDecoder'] as String,
-              cachedDecoder: raw['cachedDecoder'] as String,
+              decoder: decoder,
+              tokenizer: raw['tokenizerDir'] as String,
+              maxTotalLen: 512,
+              maxNewTokens: 128,
             ),
-            tokens: tokens,
+            tokens: '',
             numThreads: numThreads,
             debug: false,
           );
@@ -227,11 +234,11 @@ void _sttWorkerMain(SendPort mainPort) {
           modelConfig = sherpa_onnx.OfflineModelConfig(
             whisper: sherpa_onnx.OfflineWhisperModelConfig(
               encoder: encoder,
-              decoder: raw['whisperDecoder'] as String,
+              decoder: decoder,
               language: raw['whisperLanguage'] as String? ?? 'en',
               task: 'transcribe',
             ),
-            tokens: tokens,
+            tokens: raw['tokens'] as String,
             numThreads: numThreads,
             debug: false,
           );

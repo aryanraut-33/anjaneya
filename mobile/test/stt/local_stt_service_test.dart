@@ -30,7 +30,6 @@ void main() {
 
   group('pcm16DurationMs', () {
     test('computes exact millisecond duration at 16kHz mono', () {
-      // 16000 samples * 2 bytes = 32000 bytes per second
       expect(pcm16DurationMs(32000, sampleRate: 16000), 1000);
       expect(pcm16DurationMs(80000, sampleRate: 16000), 2500);
       expect(pcm16DurationMs(0, sampleRate: 16000), 0);
@@ -38,39 +37,7 @@ void main() {
   });
 
   group('resolveSttModelFiles', () {
-    test('resolves Moonshine Base int8 ONNX files accurately', () {
-      final resolved = resolveSttModelFiles(
-        modelDir: '/tmp/sherpa-onnx-moonshine-base-en-int8/',
-        kind: SttModelKind.moonshineBase,
-        fileNames: const [
-          'preprocess.onnx',
-          'encode.int8.onnx',
-          'uncached_decode.int8.onnx',
-          'cached_decode.int8.onnx',
-          'tokens.txt',
-        ],
-      );
-
-      expect(resolved.tokens, '/tmp/sherpa-onnx-moonshine-base-en-int8/tokens.txt');
-      expect(
-        resolved.preprocessor,
-        '/tmp/sherpa-onnx-moonshine-base-en-int8/preprocess.onnx',
-      );
-      expect(
-        resolved.encoder,
-        '/tmp/sherpa-onnx-moonshine-base-en-int8/encode.int8.onnx',
-      );
-      expect(
-        resolved.uncachedDecoder,
-        '/tmp/sherpa-onnx-moonshine-base-en-int8/uncached_decode.int8.onnx',
-      );
-      expect(
-        resolved.cachedDecoder,
-        '/tmp/sherpa-onnx-moonshine-base-en-int8/cached_decode.int8.onnx',
-      );
-    });
-
-    test('prefers int8 files for Whisper fallback when fp32 and int8 coexist', () {
+    test('prefers int8 files for Whisper when fp32 and int8 coexist', () {
       final resolved = resolveSttModelFiles(
         modelDir: '/tmp/sherpa-onnx-whisper-base.en',
         kind: SttModelKind.whisper,
@@ -88,7 +55,7 @@ void main() {
         '/tmp/sherpa-onnx-whisper-base.en/base.en-encoder.int8.onnx',
       );
       expect(
-        resolved.whisperDecoder,
+        resolved.decoder,
         '/tmp/sherpa-onnx-whisper-base.en/base.en-decoder.int8.onnx',
       );
       expect(
@@ -97,12 +64,47 @@ void main() {
       );
     });
 
-    test('throws descriptive error when required Moonshine file is missing', () {
+    test('resolves Qwen3-ASR 0.6B int8 ONNX files and tokenizer dir', () {
+      final resolved = resolveSttModelFiles(
+        modelDir: '/tmp/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/',
+        kind: SttModelKind.qwen3Asr,
+        fileNames: const [
+          'conv_frontend.onnx',
+          'encoder.int8.onnx',
+          'decoder.int8.onnx',
+        ],
+        dirNames: const ['tokenizer'],
+      );
+
+      expect(
+        resolved.convFrontend,
+        '/tmp/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/conv_frontend.onnx',
+      );
+      expect(
+        resolved.encoder,
+        '/tmp/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/encoder.int8.onnx',
+      );
+      expect(
+        resolved.decoder,
+        '/tmp/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/decoder.int8.onnx',
+      );
+      expect(
+        resolved.tokenizerDir,
+        '/tmp/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/tokenizer',
+      );
+    });
+
+    test('throws descriptive error when Qwen3-ASR tokenizer dir is missing', () {
       expect(
         () => resolveSttModelFiles(
-          modelDir: '/tmp/incomplete',
-          kind: SttModelKind.moonshineBase,
-          fileNames: const ['tokens.txt', 'preprocess.onnx'],
+          modelDir: '/tmp/incomplete-qwen3',
+          kind: SttModelKind.qwen3Asr,
+          fileNames: const [
+            'conv_frontend.onnx',
+            'encoder.int8.onnx',
+            'decoder.int8.onnx',
+          ],
+          dirNames: const [],
         ),
         throwsA(isA<StateError>()),
       );
