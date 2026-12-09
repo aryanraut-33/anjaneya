@@ -22,6 +22,81 @@ class SettingsScreen extends StatelessWidget {
     return last.isEmpty ? fallback : last;
   }
 
+  String _maskApiKey(String key) {
+    final trimmed = key.trim();
+    if (trimmed.isEmpty) return 'Not set';
+    if (trimmed.length <= 8) return '••••••••';
+    return '${trimmed.substring(0, 4)}••••${trimmed.substring(trimmed.length - 4)}';
+  }
+
+  Future<void> _editCloudApiKeyDialog(BuildContext context) async {
+    final controller = AppScope.of(context);
+    final textCtrl = TextEditingController(text: controller.cloudApiKey);
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: AnjaneyaColors.surfaceElevated,
+        title: const Text(
+          'Gemini API Key (BYOK)',
+          style: AnjaneyaTypography.sectionTitle,
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Stored locally on this phone only. Used strictly for complex / non-staple meals when Cloud Meal Parsing is on.',
+              style: AnjaneyaTypography.bodyMuted,
+            ),
+            const SizedBox(height: AnjaneyaSpace.md),
+            TextField(
+              controller: textCtrl,
+              autofocus: true,
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              style: AnjaneyaTypography.body,
+              decoration: const InputDecoration(
+                hintText: 'Paste your Google AI Studio key',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (controller.hasCloudApiKey)
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(''),
+              child: const Text(
+                'Clear',
+                style: TextStyle(color: AnjaneyaColors.danger),
+              ),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: AnjaneyaColors.textMuted),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(textCtrl.text.trim()),
+            child: const Text(
+              'Save',
+              style: TextStyle(
+                color: AnjaneyaColors.accent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    textCtrl.dispose();
+    if (saved != null) {
+      await controller.setCloudApiKey(saved);
+    }
+  }
+
   Future<void> _pickGemmaModel(BuildContext context) async {
     final controller = AppScope.of(context);
     final result = await FilePicker.platform.pickFiles(type: FileType.any);
@@ -181,11 +256,11 @@ class SettingsScreen extends StatelessWidget {
 
             const SizedBox(height: AnjaneyaSpace.xl),
 
-            // Section 2: Local Models
-            const _SectionLabel('LOCAL MODELS'),
+            // Section 2: Meal & Voice Engines
+            const _SectionLabel('MEAL & VOICE ENGINES'),
             _ActionRow(
               title: 'Speech Recognition',
-              subtitle: 'Whisper Base EN (int8)',
+              subtitle: 'Whisper Base EN (int8) · Workouts parse instantly',
               trailing: controller.isSttReady
                   ? 'Loaded'
                   : controller.isSttLoading
@@ -200,21 +275,41 @@ class SettingsScreen extends StatelessWidget {
                   : () => controller.ensureSttReady(),
             ),
             const _Hairline(),
+            _ToggleRow(
+              title: 'Cloud Meal Parsing (BYOK)',
+              subtitle: controller.useCloudForMeals
+                  ? 'Gemini 2.5 Flash-Lite for non-staple meals'
+                  : '100% local Gemma 4 E2B for non-staple meals',
+              value: controller.useCloudForMeals,
+              onChanged: (v) => controller.setUseCloudForMeals(v),
+            ),
+            const _Hairline(),
             _ActionRow(
-              title: 'Language Model',
+              title: 'Gemini API Key',
+              subtitle: 'User-supplied key · never bundled',
+              trailing: _maskApiKey(controller.cloudApiKey),
+              accentTrailing: controller.hasCloudApiKey,
+              dangerTrailing:
+                  controller.useCloudForMeals && !controller.hasCloudApiKey,
+              onTap: () => _editCloudApiKeyDialog(context),
+            ),
+            const _Hairline(),
+            _ActionRow(
+              title: 'Local Language Model',
               subtitle: _basename(
                 controller.gemmaModelPath,
                 'Select .litertlm file',
               ),
               trailing: controller.hasGemmaModelFile ? 'Change' : 'Select',
               accentTrailing: controller.hasGemmaModelFile,
-              dangerTrailing: !controller.hasGemmaModelFile,
+              dangerTrailing:
+                  !controller.useCloudForMeals && !controller.hasGemmaModelFile,
               onTap: () => _pickGemmaModel(context),
             ),
             const _Hairline(),
             _ToggleRow(
               title: 'GPU Acceleration',
-              subtitle: 'OpenCL delegate for faster parsing',
+              subtitle: 'OpenCL delegate for local Gemma',
               value: controller.useGpu,
               onChanged: (v) => controller.setUseGpu(v),
             ),
