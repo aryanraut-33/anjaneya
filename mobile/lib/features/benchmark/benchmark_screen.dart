@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../ai/benchmark_models.dart';
 import '../../ai/corpus_loader.dart';
 import '../../ai/gemma_engine_service.dart';
+import 'spoken_stt_spike_tab.dart';
 
 class BenchmarkScreen extends StatefulWidget {
   const BenchmarkScreen({super.key, this.overrideBackend});
@@ -162,17 +163,35 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
     final passedCount = _results.where((r) => r.passed).length;
     final gateMet = _results.isNotEmpty && passedCount >= 19 && _totalMs <= 30000;
 
-    return Scaffold(
-      backgroundColor: _bgCanvas,
-      appBar: AppBar(
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
         backgroundColor: _bgCanvas,
-        foregroundColor: _chalk,
-        title: const Text(
-          'ANJANEYA • GEMMA 4 E2B BENCHMARK',
-          style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1.0, fontSize: 16),
+        appBar: AppBar(
+          backgroundColor: _bgCanvas,
+          foregroundColor: _chalk,
+          title: const Text(
+            'ANJANEYA • OFFLINE AI BENCHMARK',
+            style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1.0, fontSize: 15),
+          ),
+          bottom: const TabBar(
+            indicatorColor: _gold,
+            labelColor: _gold,
+            unselectedLabelColor: _silver,
+            tabs: [
+              Tab(text: 'LIVE STT SPIKE'),
+              Tab(text: '20-PHRASE LLM'),
+            ],
+          ),
         ),
-      ),
-      body: ListView(
+        body: TabBarView(
+          children: [
+            SpokenSttSpikeTab(
+              corpus: _corpus,
+              litertlmModelPath: _modelPath,
+              useGpuBackend: _useGpuBackend,
+            ),
+            ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Container(
@@ -398,8 +417,11 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
                   ],
                 ),
               ),
+            ],
           ],
-        ],
+        ),
+          ],
+        ),
       ),
     );
   }
