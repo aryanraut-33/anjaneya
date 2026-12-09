@@ -62,6 +62,7 @@ void main() {
     final queue = ExtractionQueueService(
       database: db,
       extractionService: GemmaExtractionService(backend: backend),
+      enableFastPath: false,
     );
     addTearDown(queue.dispose);
 
@@ -98,6 +99,7 @@ void main() {
     final queue = ExtractionQueueService(
       database: db,
       extractionService: GemmaExtractionService(backend: backend),
+      enableFastPath: false,
     );
     addTearDown(queue.dispose);
 
@@ -141,6 +143,7 @@ void main() {
     final queue = ExtractionQueueService(
       database: db,
       extractionService: GemmaExtractionService(backend: backend),
+      enableFastPath: false,
     );
     addTearDown(queue.dispose);
 

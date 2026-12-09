@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../ai/gemma_engine_service.dart';
+import '../../ai/local_fast_path_parser.dart';
 import '../../core/database/app_database.dart';
 
 /// Processing policy for queued offline transcripts.
@@ -51,6 +52,7 @@ class ExtractionQueueService {
   ExtractionQueueService({
     required AppDatabase database,
     required GemmaExtractionService extractionService,
+    this.enableFastPath = true,
     Uuid? uuid,
   })  : _db = database,
         _extractor = extractionService,
@@ -60,6 +62,7 @@ class ExtractionQueueService {
 
   final AppDatabase _db;
   final GemmaExtractionService _extractor;
+  final bool enableFastPath;
   final Uuid _uuid;
 
   final ValueNotifier<QueueSnapshot> state = ValueNotifier(const QueueSnapshot());
@@ -151,14 +154,59 @@ class ExtractionQueueService {
       await _db.markVoiceLogProcessing(log.id);
 
       try {
+        final loggedDate = formatLoggedDate(log.capturedAt);
+
+        // 1. Instant (< 5ms) deterministic fast-path:
+        //    - ALL workouts are parsed here and NEVER sent to Gemma or Cloud LLM.
+        //    - Exact Personal Staples are matched here and NEVER sent to LLM.
+        if (enableFastPath) {
+          final storedStaples = await _db.getAllPersonalStaples();
+          final fast = LocalFastPathParser.parse(
+            log.rawTranscript,
+            staples: storedStaples,
+          );
+          if (fast.decision == FastPathDecision.matched && fast.entry != null) {
+            final entry = fast.entry!;
+            if (entry.type == 'workout' && entry.workout != null) {
+              await _db.commitParsedWorkout(
+                logId: log.id,
+                loggedDate: loggedDate,
+                workout: entry.workout!,
+                retryCount: log.retryCount,
+              );
+              continue;
+            }
+            if (entry.type == 'diet' && entry.items.isNotEmpty) {
+              await _db.commitParsedDiet(
+                logId: log.id,
+                loggedDate: loggedDate,
+                mealSlot: entry.mealSlot ?? 'snacks',
+                items: entry.items,
+                retryCount: log.retryCount,
+              );
+              continue;
+            }
+          } else if (fast.decision == FastPathDecision.workoutNeedsReview) {
+            await _db.markVoiceLogNeedsReview(
+              logId: log.id,
+              errorNote: fast.reason ??
+                  'Workout did not match template (e.g. "Bench press set 1 60 kg 8 reps").',
+              retryCount: log.retryCount,
+            );
+            continue;
+          }
+        }
+
+        // 2. Complex / non-staple meal -> route to Cloud (if BYOK enabled) or Local Gemma
+        //    using the compact diet-only prompt.
         final staples = await _db.getPromptStaples();
         final result = await _extractor.extractSingle(
           rawSttText: log.rawTranscript,
           staples: staples,
+          dietOnly: enableFastPath,
         );
         final entry = result.entry;
         final retriesUsed = log.retryCount + (result.retried ? 1 : 0);
-        final loggedDate = formatLoggedDate(log.capturedAt);
 
         if (entry.needsReview) {
           await _db.markVoiceLogNeedsReview(

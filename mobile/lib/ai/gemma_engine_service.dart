@@ -300,12 +300,18 @@ class GemmaExtractionService {
   Future<({ParsedLogEntry entry, bool retried, String rawOutput})> extractSingle({
     required String rawSttText,
     required List<PersonalStaple> staples,
+    bool dietOnly = false,
   }) async {
-    final prompt = GemmaPromptBuilder.buildExtractionPrompt(
-      rawSttText: rawSttText,
-      staples: staples,
-    );
-    var rawOut = await backend.generateRaw(prompt, maxOutputTokens: 320);
+    final prompt = dietOnly
+        ? GemmaPromptBuilder.buildDietOnlyPrompt(
+            rawSttText: rawSttText,
+            staples: staples,
+          )
+        : GemmaPromptBuilder.buildExtractionPrompt(
+            rawSttText: rawSttText,
+            staples: staples,
+          );
+    var rawOut = await backend.generateRaw(prompt, maxOutputTokens: 256);
     try {
       final parsed = LlmResponseParser.parse(rawOut, rawText: rawSttText);
       final missingErr = LlmResponseParser.checkCompletenessError(

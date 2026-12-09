@@ -24,6 +24,28 @@ Out: {"type":"diet","meal_slot":"lunch","items":[{"item_name":"Grilled Chicken",
       ? 'None'
       : staples.map((s) => '"${s.triggerPhrase}": ${s.definitionText}').join('\n');
 
+  static String buildDietOnlyPrompt({
+    required String rawSttText,
+    required List<PersonalStaple> staples,
+  }) {
+    final stapleSummary = _formatStaples(staples);
+    return '''
+Extract voice meal text into STRICT JSON ONLY (no markdown).
+Schema: {"type":"diet","meal_slot":"breakfast|lunch|dinner|snacks","items":[{"item_name":"<str>","quantity_label":"<str>","kcal":<num>,"protein_g":<num>,"carbs_g":<num>,"fat_g":<num>}]}
+Rules:
+1. Convert number words to digits and fix food typos ("turdal"->"Toor Dal","panir burji"->"Paneer Bhurji").
+2. Extract EVERY distinct food/drink into items[]. Keep multi-word dish names together as 1 item.
+Example:
+In: "lunch 150g chicken with 100g curd and 1 chapati"
+Out: {"type":"diet","meal_slot":"lunch","items":[{"item_name":"Grilled Chicken","quantity_label":"150 g","kcal":248,"protein_g":46.5,"carbs_g":0,"fat_g":5.4},{"item_name":"Curd","quantity_label":"100 g","kcal":62,"protein_g":3.5,"carbs_g":4.7,"fat_g":3},{"item_name":"Home Chapati","quantity_label":"1 pc","kcal":110,"protein_g":3.2,"carbs_g":20,"fat_g":2}]}
+Staples (exact macros when mentioned):
+$stapleSummary
+
+In: "$rawSttText"
+Out:
+'''.trim();
+  }
+
   static String buildExtractionPrompt({
     required String rawSttText,
     required List<PersonalStaple> staples,
