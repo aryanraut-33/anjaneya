@@ -6,14 +6,14 @@ import 'gemma_engine_service.dart';
 import 'llm_response_parser.dart';
 
 /// Optional BYOK (Bring-Your-Own-Key) Cloud LLM backend using Google's
-/// **Gemini 2.5 Flash-Lite** REST API for complex / non-staple meal parsing.
+/// **Gemini 3.5 Flash** REST API for complex / non-staple meal parsing.
 ///
 /// Zero API keys are bundled in the app; users supply their own Google AI Studio
 /// key in Settings if they opt into Cloud Meal Parsing.
 class GeminiCloudLlmBackend implements LocalLlmBackend {
   GeminiCloudLlmBackend({
     required this.apiKeyProvider,
-    this.modelId = 'gemini-2.5-flash-lite',
+    this.modelId = 'gemini-3.5-flash',
     this.timeout = const Duration(seconds: 15),
     HttpClient? httpClient,
   }) : _httpClient = httpClient ?? HttpClient();

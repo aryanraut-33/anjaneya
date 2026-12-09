@@ -278,7 +278,7 @@ class SettingsScreen extends StatelessWidget {
             _ToggleRow(
               title: 'Cloud Meal Parsing (BYOK)',
               subtitle: controller.useCloudForMeals
-                  ? 'Gemini 2.5 Flash-Lite for non-staple meals'
+                  ? 'Gemini 3.5 Flash for non-staple meals'
                   : '100% local Gemma 4 E2B for non-staple meals',
               value: controller.useCloudForMeals,
               onChanged: (v) => controller.setUseCloudForMeals(v),
