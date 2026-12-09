@@ -6,7 +6,7 @@ import '../../core/theme/anjaneya_tokens.dart';
 import '../../core/theme/anjaneya_widgets.dart';
 import '../../core/theme/date_formatters.dart';
 
-/// Opens the locked Figma `Edit Workout Set` bottom sheet (`08-edit-workout-set.png`, `FR-12`).
+/// Opens the `Edit Workout Set` bottom sheet (`08-edit-workout-set.png`, `FR-12`).
 Future<void> showEditWorkoutSetSheet(
   BuildContext context, {
   required WorkoutSet workoutSet,
@@ -15,42 +15,92 @@ Future<void> showEditWorkoutSetSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AnjaneyaColors.surface,
+    backgroundColor: AnjaneyaColors.surfaceElevated,
     builder: (sheetCtx) => AppScope(
       controller: controller,
-      child: _EditWorkoutSetSheet(workoutSet: workoutSet),
+      child: _WorkoutSetSheet(existing: workoutSet),
     ),
   );
 }
 
-class _EditWorkoutSetSheet extends StatefulWidget {
-  const _EditWorkoutSetSheet({required this.workoutSet});
-
-  final WorkoutSet workoutSet;
-
-  @override
-  State<_EditWorkoutSetSheet> createState() => _EditWorkoutSetSheetState();
+/// Opens the `Add Workout Set` bottom sheet for manual logging of a new exercise
+/// or an additional set on an existing exercise.
+Future<void> showAddWorkoutSetSheet(
+  BuildContext context, {
+  String? prefillExercise,
+  int initialSetNumber = 1,
+  double? prefillWeightKg,
+  int? prefillReps,
+}) {
+  final controller = AppScope.of(context);
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AnjaneyaColors.surfaceElevated,
+    builder: (sheetCtx) => AppScope(
+      controller: controller,
+      child: _WorkoutSetSheet(
+        prefillExercise: prefillExercise,
+        initialSetNumber: initialSetNumber,
+        prefillWeightKg: prefillWeightKg,
+        prefillReps: prefillReps,
+      ),
+    ),
+  );
 }
 
-class _EditWorkoutSetSheetState extends State<_EditWorkoutSetSheet> {
+class _WorkoutSetSheet extends StatefulWidget {
+  const _WorkoutSetSheet({
+    this.existing,
+    this.prefillExercise,
+    this.initialSetNumber = 1,
+    this.prefillWeightKg,
+    this.prefillReps,
+  });
+
+  final WorkoutSet? existing;
+  final String? prefillExercise;
+  final int initialSetNumber;
+  final double? prefillWeightKg;
+  final int? prefillReps;
+
+  @override
+  State<_WorkoutSetSheet> createState() => _WorkoutSetSheetState();
+}
+
+class _WorkoutSetSheetState extends State<_WorkoutSetSheet> {
   late final TextEditingController _exerciseController;
   late final TextEditingController _weightController;
   late final TextEditingController _repsController;
   late final TextEditingController _setNumberController;
   String? _error;
 
+  bool get _isEditing => widget.existing != null;
+
   @override
   void initState() {
     super.initState();
-    _exerciseController =
-        TextEditingController(text: widget.workoutSet.exerciseName);
-    _weightController = TextEditingController(
-      text: AnjaneyaFormatters.compactNumber(widget.workoutSet.weightKg),
+    final e = widget.existing;
+    _exerciseController = TextEditingController(
+      text: e?.exerciseName ?? widget.prefillExercise ?? '',
     );
-    _repsController =
-        TextEditingController(text: widget.workoutSet.reps.toString());
-    _setNumberController =
-        TextEditingController(text: widget.workoutSet.setNumber.toString());
+    _weightController = TextEditingController(
+      text: e != null
+          ? AnjaneyaFormatters.compactNumber(e.weightKg)
+          : widget.prefillWeightKg != null
+              ? AnjaneyaFormatters.compactNumber(widget.prefillWeightKg!)
+              : '',
+    );
+    _repsController = TextEditingController(
+      text: e != null
+          ? e.reps.toString()
+          : widget.prefillReps != null
+              ? widget.prefillReps.toString()
+              : '',
+    );
+    _setNumberController = TextEditingController(
+      text: (e?.setNumber ?? widget.initialSetNumber).toString(),
+    );
   }
 
   @override
@@ -67,35 +117,47 @@ class _EditWorkoutSetSheetState extends State<_EditWorkoutSetSheet> {
     final weight = double.tryParse(_weightController.text.trim());
     final reps = int.tryParse(_repsController.text.trim());
     final setNum = int.tryParse(_setNumberController.text.trim()) ??
-        widget.workoutSet.setNumber;
+        widget.initialSetNumber;
 
     if (name.isEmpty) {
-      setState(() => _error = 'Exercise name cannot be empty.');
+      setState(() => _error = 'Enter an exercise name.');
       return;
     }
     if (weight == null || weight < 0) {
-      setState(() => _error = 'Enter a valid non-negative weight in kg.');
+      setState(() => _error = 'Enter a valid weight in kg.');
       return;
     }
     if (reps == null || reps <= 0) {
-      setState(() => _error = 'Enter a valid positive rep count.');
+      setState(() => _error = 'Enter a positive rep count.');
       return;
     }
 
     final controller = AppScope.of(context);
-    await controller.db.updateWorkoutSet(
-      id: widget.workoutSet.id,
-      exerciseName: name,
-      setNumber: setNum > 0 ? setNum : 1,
-      weightKg: weight,
-      reps: reps,
-    );
+    if (_isEditing) {
+      await controller.db.updateWorkoutSet(
+        id: widget.existing!.id,
+        exerciseName: name,
+        setNumber: setNum > 0 ? setNum : 1,
+        weightKg: weight,
+        reps: reps,
+      );
+    } else {
+      await controller.db.insertManualWorkoutSet(
+        loggedDate: controller.selectedDateKey,
+        exerciseName: name,
+        setNumber: setNum > 0 ? setNum : 1,
+        weightKg: weight,
+        reps: reps,
+      );
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _delete() async {
+    final e = widget.existing;
+    if (e == null) return;
     final controller = AppScope.of(context);
-    await controller.db.deleteWorkoutSet(widget.workoutSet.id);
+    await controller.db.deleteWorkoutSet(e.id);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -120,12 +182,12 @@ class _EditWorkoutSetSheetState extends State<_EditWorkoutSetSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'EDIT SET',
+                  Text(
+                    _isEditing ? 'EDIT SET' : 'ADD SET',
                     style: AnjaneyaTypography.displayTitle,
                   ),
                   Text(
-                    'Set ${widget.workoutSet.setNumber}',
+                    'Set ${_setNumberController.text}',
                     style: AnjaneyaTypography.bodyMuted.copyWith(
                       fontFeatures: AnjaneyaTypography.tabular,
                     ),
@@ -161,8 +223,9 @@ class _EditWorkoutSetSheetState extends State<_EditWorkoutSetSheet> {
                             decimal: true,
                           ),
                           style: AnjaneyaTypography.metricValue.copyWith(
-                            fontSize: 18,
+                            fontSize: 16,
                           ),
+                          decoration: const InputDecoration(hintText: '60'),
                         ),
                       ],
                     ),
@@ -181,7 +244,29 @@ class _EditWorkoutSetSheetState extends State<_EditWorkoutSetSheet> {
                           controller: _repsController,
                           keyboardType: TextInputType.number,
                           style: AnjaneyaTypography.metricValue.copyWith(
-                            fontSize: 18,
+                            fontSize: 16,
+                          ),
+                          decoration: const InputDecoration(hintText: '10'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AnjaneyaSpace.sm),
+                  SizedBox(
+                    width: 68,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'SET #',
+                          style: AnjaneyaTypography.microLabel,
+                        ),
+                        const SizedBox(height: AnjaneyaSpace.xs),
+                        TextField(
+                          controller: _setNumberController,
+                          keyboardType: TextInputType.number,
+                          style: AnjaneyaTypography.metricValue.copyWith(
+                            fontSize: 16,
                           ),
                         ),
                       ],
@@ -198,23 +283,26 @@ class _EditWorkoutSetSheetState extends State<_EditWorkoutSetSheet> {
                   ),
                 ),
               ],
-              const SizedBox(height: AnjaneyaSpace.sm),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: _delete,
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    size: 18,
-                    color: AnjaneyaColors.danger,
-                  ),
-                  label: const Text(
-                    'Delete Set',
-                    style: TextStyle(color: AnjaneyaColors.danger),
+              if (_isEditing) ...[
+                const SizedBox(height: AnjaneyaSpace.sm),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _delete,
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      size: 17,
+                      color: AnjaneyaColors.danger,
+                    ),
+                    label: const Text(
+                      'Delete Set',
+                      style: TextStyle(color: AnjaneyaColors.danger),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: AnjaneyaSpace.sm),
+              ] else
+                const SizedBox(height: AnjaneyaSpace.md),
+              const SizedBox(height: AnjaneyaSpace.xs),
               Row(
                 children: [
                   Expanded(
@@ -226,7 +314,7 @@ class _EditWorkoutSetSheetState extends State<_EditWorkoutSetSheet> {
                   const SizedBox(width: AnjaneyaSpace.sm),
                   Expanded(
                     child: AnjaneyaPrimaryPillButton(
-                      label: 'Save',
+                      label: _isEditing ? 'Save' : 'Add Set',
                       onPressed: _save,
                     ),
                   ),

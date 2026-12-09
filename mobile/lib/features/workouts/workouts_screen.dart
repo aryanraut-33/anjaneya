@@ -8,12 +8,8 @@ import '../../core/theme/date_formatters.dart';
 import 'edit_workout_set_sheet.dart';
 import 'history_calendar_sheet.dart';
 
-/// Locked Figma `Anjaneya — Workouts` screen (`02-workouts.png`).
-///
-/// Features:
-/// - Date stepper (`< Dec 6 ⌄ >`) + 7-day mini strip with gold activity dots
-/// - Dark session hero card showing `SETS`, `REPS`, and gold `VOLUME`
-/// - Grouped exercise lists with inline tap-to-edit (`FR-12`)
+/// Locked Figma `Anjaneya — Workouts` screen (`02-workouts.png`) with
+/// manual exercise/set logging alongside voice dictation.
 class WorkoutsScreen extends StatelessWidget {
   const WorkoutsScreen({
     super.key,
@@ -28,7 +24,6 @@ class WorkoutsScreen extends StatelessWidget {
     final selectedDate = controller.selectedDate;
     final dateKey = controller.selectedDateKey;
 
-    // Week strip anchored to Monday..Sunday of the selected date's week.
     final mondayOffset = (selectedDate.weekday - 1) % 7;
     final weekStart = selectedDate.subtract(Duration(days: mondayOffset));
     final weekEnd = weekStart.add(const Duration(days: 6));
@@ -48,7 +43,6 @@ class WorkoutsScreen extends StatelessWidget {
               .toList(growable: false);
           final summary = WorkoutDaySummary.fromSets(dateKey, daySets);
 
-          // Group sets by exercise name preserving first-seen order.
           final grouped = <String, List<WorkoutSet>>{};
           for (final set in daySets) {
             grouped.putIfAbsent(set.exerciseName, () => []).add(set);
@@ -91,9 +85,55 @@ class WorkoutsScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      daySets.isEmpty ? 'REST DAY' : _sessionHeading(daySets),
-                      style: AnjaneyaTypography.heroTitle,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            daySets.isEmpty
+                                ? 'REST DAY'
+                                : _sessionHeading(daySets),
+                            style: AnjaneyaTypography.heroTitle,
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => showAddWorkoutSetSheet(context),
+                          borderRadius:
+                              BorderRadius.circular(AnjaneyaRadius.pill),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AnjaneyaColors.surfaceElevated
+                                  .withValues(alpha: 0.85),
+                              borderRadius:
+                                  BorderRadius.circular(AnjaneyaRadius.pill),
+                              border: Border.all(
+                                color: AnjaneyaColors.glassBorder,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.add,
+                                  size: 14,
+                                  color: AnjaneyaColors.textPrimary,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Add Set',
+                                  style: AnjaneyaTypography.microLabel.copyWith(
+                                    color: AnjaneyaColors.textPrimary,
+                                    letterSpacing: 0.4,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: AnjaneyaSpace.md),
                     Row(
@@ -121,27 +161,28 @@ class WorkoutsScreen extends StatelessWidget {
               ),
               const SizedBox(height: AnjaneyaSpace.xl),
               if (grouped.isEmpty)
-                AnjaneyaCard(
-                  padding: const EdgeInsets.all(AnjaneyaSpace.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'No sets logged for this date',
-                        style: AnjaneyaTypography.sectionTitle,
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Tap the gold LOG button below to dictate your sets completely offline.',
-                        style: AnjaneyaTypography.bodyMuted,
-                      ),
-                      const SizedBox(height: AnjaneyaSpace.md),
-                      AnjaneyaPrimaryPillButton(
-                        label: 'Open Log & Rest',
-                        onPressed: onOpenLogAndRest,
-                      ),
-                    ],
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'No sets logged yet.',
+                      style: AnjaneyaTypography.bodyMuted,
+                    ),
+                    const SizedBox(height: AnjaneyaSpace.md),
+                    Row(
+                      children: [
+                        AnjaneyaPrimaryPillButton(
+                          label: '+ Add Exercise',
+                          onPressed: () => showAddWorkoutSetSheet(context),
+                        ),
+                        const SizedBox(width: AnjaneyaSpace.sm),
+                        AnjaneyaSecondaryPillButton(
+                          label: 'Dictate',
+                          onPressed: onOpenLogAndRest,
+                        ),
+                      ],
+                    ),
+                  ],
                 )
               else
                 for (final entry in grouped.entries) ...[
@@ -197,10 +238,11 @@ class _DateStepper extends StatelessWidget {
       children: [
         IconButton(
           tooltip: 'Previous day',
+          visualDensity: VisualDensity.compact,
           onPressed: onPrevious,
           icon: const Icon(
             Icons.chevron_left,
-            size: 20,
+            size: 19,
             color: AnjaneyaColors.textSecondary,
           ),
         ),
@@ -215,13 +257,14 @@ class _DateStepper extends StatelessWidget {
                 Text(
                   AnjaneyaFormatters.shortMonthDay(date),
                   style: AnjaneyaTypography.body.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 13.5,
                   ),
                 ),
                 const SizedBox(width: 2),
                 const Icon(
                   Icons.keyboard_arrow_down,
-                  size: 16,
+                  size: 15,
                   color: AnjaneyaColors.textMuted,
                 ),
               ],
@@ -230,10 +273,11 @@ class _DateStepper extends StatelessWidget {
         ),
         IconButton(
           tooltip: 'Next day',
+          visualDensity: VisualDensity.compact,
           onPressed: onNext,
           icon: const Icon(
             Icons.chevron_right,
-            size: 20,
+            size: 19,
             color: AnjaneyaColors.textSecondary,
           ),
         ),
@@ -286,7 +330,7 @@ class _WeekStrip extends StatelessWidget {
                         Text(
                           '${day.day}',
                           style: AnjaneyaTypography.metricValue.copyWith(
-                            fontSize: 14,
+                            fontSize: 13.5,
                             color: isSelected
                                 ? AnjaneyaColors.accent
                                 : AnjaneyaColors.textSecondary,
@@ -357,11 +401,11 @@ class _ExerciseGroupSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final last = sets.last;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Expanded(
               child: Text(
@@ -374,15 +418,36 @@ class _ExerciseGroupSection extends StatelessWidget {
               '${sets.length} ${sets.length == 1 ? 'set' : 'sets'}',
               style: AnjaneyaTypography.bodyMuted,
             ),
+            const SizedBox(width: AnjaneyaSpace.sm),
+            InkWell(
+              onTap: () => showAddWorkoutSetSheet(
+                context,
+                prefillExercise: exerciseName,
+                initialSetNumber: sets.length + 1,
+                prefillWeightKg: last.weightKg,
+                prefillReps: last.reps,
+              ),
+              borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Text(
+                  '+ Set',
+                  style: AnjaneyaTypography.microLabel.copyWith(
+                    color: AnjaneyaColors.accent,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
-        const SizedBox(height: AnjaneyaSpace.xs),
+        const SizedBox(height: 4),
         for (var i = 0; i < sets.length; i++) ...[
           InkWell(
             onTap: () => showEditWorkoutSetSheet(context, workoutSet: sets[i]),
             borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.symmetric(vertical: 11),
               child: Row(
                 children: [
                   Expanded(
@@ -396,21 +461,10 @@ class _ExerciseGroupSection extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (sets[i].isEdited)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: Text(
-                        'EDITED',
-                        style: AnjaneyaTypography.microLabel.copyWith(
-                          fontSize: 9,
-                          color: AnjaneyaColors.accent,
-                        ),
-                      ),
-                    ),
                   const Icon(
                     Icons.chevron_right,
-                    size: 18,
-                    color: AnjaneyaColors.textMuted,
+                    size: 17,
+                    color: AnjaneyaColors.textSubtle,
                   ),
                 ],
               ),

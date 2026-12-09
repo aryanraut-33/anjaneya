@@ -8,10 +8,8 @@ import '../../core/theme/date_formatters.dart';
 import '../workouts/history_calendar_sheet.dart';
 import 'edit_meal_entry_sheet.dart';
 
-/// Locked Figma `Anjaneya — Meals & Macros` screen (`03-meals-macros.png`).
-///
-/// Uses strictly deterministic Dart/SQL [MacroTotals] aggregation (never LLM
-/// arithmetic) across Breakfast, Lunch, Snacks, and Dinner.
+/// Locked Figma `Anjaneya — Meals & Macros` screen (`03-meals-macros.png`)
+/// with real food photography banners and manual meal logging.
 class MealsScreen extends StatelessWidget {
   const MealsScreen({
     super.key,
@@ -20,11 +18,27 @@ class MealsScreen extends StatelessWidget {
 
   final VoidCallback onOpenLogAndRest;
 
-  static const List<({String key, String title})> _mealSlots = [
-    (key: 'breakfast', title: 'BREAKFAST'),
-    (key: 'lunch', title: 'LUNCH'),
-    (key: 'snacks', title: 'SNACKS'),
-    (key: 'dinner', title: 'DINNER'),
+  static const List<({String key, String title, String asset})> _mealSlots = [
+    (
+      key: 'breakfast',
+      title: 'BREAKFAST',
+      asset: 'assets/images/meal-breakfast.jpg',
+    ),
+    (
+      key: 'lunch',
+      title: 'LUNCH',
+      asset: 'assets/images/meal-lunch.jpg',
+    ),
+    (
+      key: 'snacks',
+      title: 'SNACKS',
+      asset: 'assets/images/meal-snacks.jpg',
+    ),
+    (
+      key: 'dinner',
+      title: 'DINNER',
+      asset: 'assets/images/meal-dinner.jpg',
+    ),
   ];
 
   @override
@@ -56,7 +70,8 @@ class MealsScreen extends StatelessWidget {
           };
           for (final e in entries) {
             final normalized = e.mealSlot.toLowerCase();
-            final bucket = grouped.containsKey(normalized) ? normalized : 'snacks';
+            final bucket =
+                grouped.containsKey(normalized) ? normalized : 'snacks';
             grouped[bucket]!.add(e);
           }
 
@@ -79,10 +94,11 @@ class MealsScreen extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: 'Previous day',
+                    visualDensity: VisualDensity.compact,
                     onPressed: () => controller.stepSelectedDate(-1),
                     icon: const Icon(
                       Icons.chevron_left,
-                      size: 20,
+                      size: 19,
                       color: AnjaneyaColors.textSecondary,
                     ),
                   ),
@@ -100,12 +116,13 @@ class MealsScreen extends StatelessWidget {
                           Text(
                             AnjaneyaFormatters.shortMonthDay(selectedDate),
                             style: AnjaneyaTypography.body.copyWith(
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w500,
+                              fontSize: 13.5,
                             ),
                           ),
                           const Icon(
                             Icons.keyboard_arrow_down,
-                            size: 16,
+                            size: 15,
                             color: AnjaneyaColors.textMuted,
                           ),
                         ],
@@ -114,22 +131,44 @@ class MealsScreen extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: 'Next day',
+                    visualDensity: VisualDensity.compact,
                     onPressed: () => controller.stepSelectedDate(1),
                     icon: const Icon(
                       Icons.chevron_right,
-                      size: 20,
+                      size: 19,
                       color: AnjaneyaColors.textSecondary,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: AnjaneyaSpace.xs),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  '${AnjaneyaFormatters.wholeWithCommas(totals.kcal)} kcal',
-                  style: AnjaneyaTypography.metricValue.copyWith(fontSize: 18),
-                ),
+              Row(
+                children: [
+                  InkWell(
+                    onTap: () => showAddMealEntrySheet(context),
+                    borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 2,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        '+ Add Meal',
+                        style: AnjaneyaTypography.microLabel.copyWith(
+                          color: AnjaneyaColors.accent,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${AnjaneyaFormatters.wholeWithCommas(totals.kcal)} kcal',
+                    style: AnjaneyaTypography.metricValue.copyWith(
+                      fontSize: 16.5,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: AnjaneyaSpace.sm),
               Row(
@@ -139,7 +178,7 @@ class MealsScreen extends StatelessWidget {
                     outerProgress: proteinRatio,
                     innerProgress: kcalRatio,
                     centerLabel: '$overallPct%',
-                    size: 108,
+                    size: 102,
                   ),
                   const SizedBox(width: AnjaneyaSpace.lg),
                   Expanded(
@@ -173,18 +212,13 @@ class MealsScreen extends StatelessWidget {
               const SizedBox(height: AnjaneyaSpace.xl),
               for (final slot in _mealSlots) ...[
                 _MealSlotSection(
+                  slotKey: slot.key,
                   title: slot.title,
+                  imageAsset: slot.asset,
                   entries: grouped[slot.key] ?? const <DietEntry>[],
                 ),
                 const SizedBox(height: AnjaneyaSpace.lg),
               ],
-              if (entries.isEmpty)
-                Center(
-                  child: AnjaneyaSecondaryPillButton(
-                    label: 'Dictate a Meal',
-                    onPressed: onOpenLogAndRest,
-                  ),
-                ),
             ],
           );
         },
@@ -195,11 +229,15 @@ class MealsScreen extends StatelessWidget {
 
 class _MealSlotSection extends StatelessWidget {
   const _MealSlotSection({
+    required this.slotKey,
     required this.title,
+    required this.imageAsset,
     required this.entries,
   });
 
+  final String slotKey;
   final String title;
+  final String imageAsset;
   final List<DietEntry> entries;
 
   @override
@@ -208,31 +246,16 @@ class _MealSlotSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AnjaneyaSpace.md,
-            vertical: 14,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AnjaneyaRadius.md),
-            border: Border.all(color: AnjaneyaColors.hairline),
-            gradient: const LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                Color(0xFF14151A),
-                Color(0xFF1B1915),
-              ],
-            ),
-          ),
+        AnjaneyaImageBanner(
+          imageAsset: imageAsset,
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   title,
-                  style: AnjaneyaTypography.sectionTitle.copyWith(
-                    letterSpacing: 0.9,
-                    fontSize: 19,
+                  style: AnjaneyaTypography.heroTitle.copyWith(
+                    fontSize: 16.5,
+                    letterSpacing: 1.2,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -242,8 +265,24 @@ class _MealSlotSection extends StatelessWidget {
                 '${AnjaneyaFormatters.wholeWithCommas(slotTotals.kcal)} kcal  ·  '
                 '${AnjaneyaFormatters.compactNumber(slotTotals.proteinG)}g P',
                 style: AnjaneyaTypography.metricValue.copyWith(
-                  fontSize: 13.5,
+                  fontSize: 12.5,
                   color: AnjaneyaColors.accent,
+                ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: () => showAddMealEntrySheet(
+                  context,
+                  initialSlot: slotKey,
+                ),
+                borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.add,
+                    size: 18,
+                    color: AnjaneyaColors.textSecondary,
+                  ),
                 ),
               ),
             ],
@@ -254,7 +293,10 @@ class _MealSlotSection extends StatelessWidget {
             padding: const EdgeInsets.only(top: 10, left: 4),
             child: Text(
               'No items logged',
-              style: AnjaneyaTypography.bodyMuted.copyWith(fontSize: 12.5),
+              style: AnjaneyaTypography.bodyMuted.copyWith(
+                fontSize: 12,
+                color: AnjaneyaColors.textSubtle,
+              ),
             ),
           )
         else
@@ -263,14 +305,15 @@ class _MealSlotSection extends StatelessWidget {
               onTap: () => showEditMealEntrySheet(context, entry: entries[i]),
               borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: Text(
                         '${entries[i].itemName} · ${entries[i].quantityLabel}',
-                        style: AnjaneyaTypography.body.copyWith(fontSize: 14),
+                        style: AnjaneyaTypography.body.copyWith(fontSize: 13.5),
                       ),
                     ),
                     const SizedBox(width: AnjaneyaSpace.sm),
@@ -280,7 +323,7 @@ class _MealSlotSection extends StatelessWidget {
                       '${entries[i].carbsG.round()}C '
                       '${entries[i].fatG.round()}F',
                       style: AnjaneyaTypography.bodyMuted.copyWith(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         color: AnjaneyaColors.textSecondary,
                         fontFeatures: AnjaneyaTypography.tabular,
                       ),

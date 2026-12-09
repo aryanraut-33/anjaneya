@@ -8,9 +8,6 @@ import '../../core/theme/date_formatters.dart';
 import 'add_edit_staple_sheet.dart';
 
 /// Locked Figma `Anjaneya — Personal Staples` screen (`04-personal-staples.png`, `FR-11`).
-///
-/// Every staple saved here is automatically injected into `GemmaExtractionService`
-/// so speaking e.g. "my protein shake" expands to exact user-defined macros.
 class StaplesScreen extends StatelessWidget {
   const StaplesScreen({super.key});
 
@@ -44,65 +41,53 @@ class StaplesScreen extends StatelessWidget {
                   AnjaneyaPrimaryPillButton(
                     label: '+ Add',
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 10,
+                      horizontal: 16,
+                      vertical: 9,
                     ),
                     onPressed: () => showAddEditStapleSheet(context),
                   ),
                 ],
               ),
-              const SizedBox(height: AnjaneyaSpace.sm),
+              const SizedBox(height: AnjaneyaSpace.xs),
               const Text(
-                'Saved voice recipes auto-fill exact macros whenever spoken.',
+                'Saved recipes auto-fill exact macros whenever spoken or selected.',
                 style: AnjaneyaTypography.bodyMuted,
               ),
-              const SizedBox(height: AnjaneyaSpace.lg),
+              const SizedBox(height: AnjaneyaSpace.xl),
               if (staples.isEmpty)
-                AnjaneyaCard(
-                  padding: const EdgeInsets.all(AnjaneyaSpace.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'No personal staples yet',
-                        style: AnjaneyaTypography.sectionTitle,
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Add frequent meals like "my protein shake" or "home chapati" so Gemma 4 E2B uses your exact recipe macros.',
-                        style: AnjaneyaTypography.bodyMuted,
-                      ),
-                      const SizedBox(height: AnjaneyaSpace.md),
-                      AnjaneyaPrimaryPillButton(
-                        label: 'Add First Staple',
-                        onPressed: () => showAddEditStapleSheet(context),
-                      ),
-                    ],
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'No personal staples yet.',
+                      style: AnjaneyaTypography.bodyMuted,
+                    ),
+                    const SizedBox(height: AnjaneyaSpace.md),
+                    AnjaneyaSecondaryPillButton(
+                      label: 'Add First Staple',
+                      onPressed: () => showAddEditStapleSheet(context),
+                    ),
+                  ],
                 )
               else
-                AnjaneyaCard(
-                  padding: EdgeInsets.zero,
-                  radius: AnjaneyaRadius.lg,
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < staples.length; i++) ...[
-                        _StapleTile(
-                          staple: staples[i],
-                          highlightTitle: i == 0,
-                          onEdit: () => showAddEditStapleSheet(
-                            context,
-                            existing: staples[i],
-                          ),
+                Column(
+                  children: [
+                    for (var i = 0; i < staples.length; i++) ...[
+                      _StapleTile(
+                        staple: staples[i],
+                        highlightTitle: i == 0,
+                        onEdit: () => showAddEditStapleSheet(
+                          context,
+                          existing: staples[i],
                         ),
-                        if (i < staples.length - 1)
-                          const Divider(
-                            color: AnjaneyaColors.hairline,
-                            height: 1,
-                          ),
-                      ],
+                      ),
+                      if (i < staples.length - 1)
+                        const Divider(
+                          color: AnjaneyaColors.hairline,
+                          height: 1,
+                        ),
                     ],
-                  ),
+                  ],
                 ),
             ],
           );
@@ -127,9 +112,9 @@ class _StapleTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onEdit,
-      borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
+      borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
       child: Padding(
-        padding: const EdgeInsets.all(AnjaneyaSpace.lg),
+        padding: const EdgeInsets.symmetric(vertical: AnjaneyaSpace.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -148,23 +133,23 @@ class _StapleTile extends StatelessWidget {
                 Text(
                   'Edit',
                   style: AnjaneyaTypography.bodyMuted.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               '${staple.canonicalName} · ${staple.defaultQuantity}',
               style: AnjaneyaTypography.bodyMuted,
             ),
-            const SizedBox(height: AnjaneyaSpace.sm),
+            const SizedBox(height: 6),
             Text(
               '${AnjaneyaFormatters.wholeWithCommas(staple.kcal)} kcal  ·  '
               '${AnjaneyaFormatters.compactNumber(staple.proteinG)}g P  ·  '
               '${AnjaneyaFormatters.compactNumber(staple.carbsG)}g C  ·  '
               '${AnjaneyaFormatters.compactNumber(staple.fatG)}g F',
-              style: AnjaneyaTypography.metricValue.copyWith(fontSize: 13),
+              style: AnjaneyaTypography.metricValue.copyWith(fontSize: 12.5),
             ),
           ],
         ),
