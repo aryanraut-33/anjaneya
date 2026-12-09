@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter_gemma/flutter_gemma.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -44,131 +43,9 @@ class NutritionTargets {
   }
 }
 
-/// Lazily initializes [FlutterGemmaLitertlmBackend] on first extraction request
-/// so app startup remains instant while background queue processing works
-/// automatically whenever a `.litertlm` model path is configured.
-class _LazyGemmaBackend implements LocalLlmBackend {
-  _LazyGemmaBackend({
-    required this.modelPathProvider,
-    required this.useGpuProvider,
-  });
-
-  final String Function() modelPathProvider;
-  final bool Function() useGpuProvider;
-
-  FlutterGemmaLitertlmBackend? _inner;
-  String? _loadedPath;
-  bool? _loadedGpu;
-
-  @override
-  String get label =>
-      _inner?.label ?? 'Gemma 4 E2B (${useGpuProvider() ? 'GPU' : 'CPU'})';
-
-  @override
-  bool get isReady => _inner?.isReady ?? false;
-
-  @override
-  Future<void> initialize({required String modelPath}) async {
-    final wantGpu = useGpuProvider();
-    if (_inner != null &&
-        _inner!.isReady &&
-        _loadedPath == modelPath &&
-        _loadedGpu == wantGpu) {
-      return;
-    }
-    await dispose();
-    final backend = FlutterGemmaLitertlmBackend(
-      preferredBackend: wantGpu ? PreferredBackend.gpu : PreferredBackend.cpu,
-    );
-    await backend.initialize(modelPath: modelPath);
-    _inner = backend;
-    _loadedPath = modelPath;
-    _loadedGpu = wantGpu;
-  }
-
-  @override
-  Future<String> generateRaw(String prompt, {int maxOutputTokens = 384}) async {
-    final path = modelPathProvider().trim();
-    if (path.isEmpty) {
-      throw const FileSystemException(
-        'No Gemma 4 E2B (.litertlm) model path configured in Settings.',
-      );
-    }
-    await initialize(modelPath: path);
-    return _inner!.generateRaw(prompt, maxOutputTokens: maxOutputTokens);
-  }
-
-  @override
-  Future<void> dispose() async {
-    await _inner?.dispose();
-    _inner = null;
-    _loadedPath = null;
-    _loadedGpu = null;
-  }
-}
-
-/// Routes complex / non-staple meal prompts to BYOK Gemini Cloud when enabled
-/// and a user-supplied API key is present, falling back to local Gemma 4 E2B
-/// when offline or when Cloud Mode is off.
-class _RoutingMealLlmBackend implements LocalLlmBackend {
-  _RoutingMealLlmBackend({
-    required LocalLlmBackend localBackend,
-    required GeminiCloudLlmBackend cloudBackend,
-    required this.useCloudProvider,
-    required this.hasLocalModelProvider,
-  })  : _local = localBackend,
-        _cloud = cloudBackend;
-
-  final LocalLlmBackend _local;
-  final GeminiCloudLlmBackend _cloud;
-  final bool Function() useCloudProvider;
-  final bool Function() hasLocalModelProvider;
-
-  bool get _shouldUseCloud => useCloudProvider() && _cloud.isReady;
-
-  @override
-  String get label => _shouldUseCloud ? _cloud.label : _local.label;
-
-  @override
-  bool get isReady => _shouldUseCloud ? _cloud.isReady : _local.isReady;
-
-  @override
-  Future<void> initialize({required String modelPath}) =>
-      _local.initialize(modelPath: modelPath);
-
-  @override
-  Future<String> generateRaw(String prompt, {int maxOutputTokens = 256}) async {
-    if (_shouldUseCloud) {
-      try {
-        return await _cloud.generateRaw(
-          prompt,
-          maxOutputTokens: maxOutputTokens,
-        );
-      } on SocketException {
-        if (hasLocalModelProvider()) {
-          return _local.generateRaw(prompt, maxOutputTokens: maxOutputTokens);
-        }
-        rethrow;
-      } on TimeoutException {
-        if (hasLocalModelProvider()) {
-          return _local.generateRaw(prompt, maxOutputTokens: maxOutputTokens);
-        }
-        rethrow;
-      }
-    }
-    return _local.generateRaw(prompt, maxOutputTokens: maxOutputTokens);
-  }
-
-  @override
-  Future<void> dispose() async {
-    await _local.dispose();
-    await _cloud.dispose();
-  }
-}
-
-/// Top-level offline application coordinator owning the local database,
-/// Whisper Base STT service, Gemma 4 E2B extraction queue, rest timer engine,
-/// active date selection, and persisted user preferences.
+/// Top-level application coordinator owning the local SQLite database,
+/// offline Whisper Base EN STT service, deterministic workout/staple fast-path,
+/// BYOK Gemini 3.5 Flash meal extraction queue, and rest timer engine.
 class AppController extends ChangeNotifier {
   AppController({
     AppDatabase? database,
@@ -185,16 +62,8 @@ class AppController extends ChangeNotifier {
     final sink = restAlertSink ?? AndroidRestAlertSink();
     restTimer = RestTimerController(alertSink: sink, database: db);
     _llmBackend = llmBackend ??
-        _RoutingMealLlmBackend(
-          localBackend: _LazyGemmaBackend(
-            modelPathProvider: () => _gemmaModelPath,
-            useGpuProvider: () => _useGpu,
-          ),
-          cloudBackend: GeminiCloudLlmBackend(
-            apiKeyProvider: () => _cloudApiKey,
-          ),
-          useCloudProvider: () => _useCloudForMeals,
-          hasLocalModelProvider: () => hasGemmaModelFile,
+        GeminiCloudLlmBackend(
+          apiKeyProvider: () => _cloudApiKey,
         );
     extractionService = GemmaExtractionService(backend: _llmBackend);
     queue = ExtractionQueueService(
@@ -205,10 +74,7 @@ class AppController extends ChangeNotifier {
     restTimer.addListener(_forwardChange);
   }
 
-  static const String _prefGemmaPath = 'offline_gemma_model_path';
   static const String _prefSttDir = 'offline_stt_model_dir';
-  static const String _prefUseGpu = 'offline_gemma_use_gpu';
-  static const String _prefUseCloudMeals = 'cloud_meals_enabled';
   static const String _prefCloudApiKey = 'cloud_gemini_api_key';
   static const String _prefTimerSound = 'rest_timer_sound_enabled';
   static const String _prefTargetKcal = 'target_kcal';
@@ -229,12 +95,9 @@ class AppController extends ChangeNotifier {
   DateTime _selectedDate;
   int _activeTabIndex = 0;
   bool _initialized = false;
-  bool _useGpu = true;
-  bool _useCloudForMeals = false;
   String _cloudApiKey = '';
   bool _sttLoading = false;
   String? _sttError;
-  String _gemmaModelPath = '';
   String _sttModelDir = SttModelConfig.defaultWhisperDir;
   NutritionTargets _targets = const NutritionTargets();
 
@@ -242,19 +105,13 @@ class AppController extends ChangeNotifier {
   String get selectedDateKey => formatLoggedDate(_selectedDate);
   int get activeTabIndex => _activeTabIndex;
   bool get isInitialized => _initialized;
-  bool get useGpu => _useGpu;
-  bool get useCloudForMeals => _useCloudForMeals;
   String get cloudApiKey => _cloudApiKey;
   bool get hasCloudApiKey => _cloudApiKey.trim().isNotEmpty;
   bool get isSttLoading => _sttLoading;
   bool get isSttReady => sttService.isInitialized;
   String? get sttError => _sttError;
-  String get gemmaModelPath => _gemmaModelPath;
   String get sttModelDir => _sttModelDir;
   NutritionTargets get targets => _targets;
-
-  bool get hasGemmaModelFile =>
-      _gemmaModelPath.isNotEmpty && File(_gemmaModelPath).existsSync();
 
   bool get hasSttModelDir =>
       _sttModelDir.isNotEmpty && Directory(_sttModelDir).existsSync();
@@ -279,16 +136,6 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _loadPreferences() async {
-    final savedGpu = await db.getPreference(_prefUseGpu);
-    if (savedGpu != null) {
-      _useGpu = savedGpu != 'false';
-    }
-
-    final savedCloud = await db.getPreference(_prefUseCloudMeals);
-    if (savedCloud != null) {
-      _useCloudForMeals = savedCloud == 'true';
-    }
-
     final savedKey = await db.getPreference(_prefCloudApiKey);
     if (savedKey != null) {
       _cloudApiKey = savedKey.trim();
@@ -312,13 +159,6 @@ class AppController extends ChangeNotifier {
       fatG: fat ?? 75,
     );
 
-    final savedGemma = await db.getPreference(_prefGemmaPath);
-    if (savedGemma != null && savedGemma.trim().isNotEmpty) {
-      _gemmaModelPath = savedGemma.trim();
-    } else if (autoDiscoverModels) {
-      _gemmaModelPath = await _discoverDefaultGemmaPath();
-    }
-
     final savedStt = await db.getPreference(_prefSttDir);
     if (savedStt != null && savedStt.trim().isNotEmpty) {
       _sttModelDir = savedStt.trim();
@@ -338,23 +178,6 @@ class AppController extends ChangeNotifier {
     return SttModelConfig.defaultWhisperDir;
   }
 
-  Future<String> _discoverDefaultGemmaPath() async {
-    final candidates = <String>[];
-    try {
-      final supportDir = await getApplicationSupportDirectory();
-      candidates.add('${supportDir.path}/gemma-4-E2B-it.litertlm');
-    } catch (_) {
-      // Ignore path_provider errors in pure Dart / test environments.
-    }
-    candidates.add(
-      '/data/user/0/dev.anjaneya.anjaneya_mobile/files/gemma-4-E2B-it.litertlm',
-    );
-    for (final path in candidates) {
-      if (File(path).existsSync()) return path;
-    }
-    return candidates.first;
-  }
-
   void setActiveTab(int index) {
     if (_activeTabIndex == index) return;
     _activeTabIndex = index;
@@ -372,33 +195,11 @@ class AppController extends ChangeNotifier {
     setSelectedDate(_selectedDate.add(Duration(days: deltaDays)));
   }
 
-  Future<void> setGemmaModelPath(String path) async {
-    _gemmaModelPath = path.trim();
-    await db.setPreference(_prefGemmaPath, _gemmaModelPath);
-    await _llmBackend.dispose();
-    notifyListeners();
-  }
-
   Future<void> setSttModelDir(String dir) async {
     _sttModelDir = dir.trim();
     await db.setPreference(_prefSttDir, _sttModelDir);
     await sttService.dispose();
     _sttError = null;
-    notifyListeners();
-  }
-
-  Future<void> setUseGpu(bool enabled) async {
-    if (_useGpu == enabled) return;
-    _useGpu = enabled;
-    await db.setPreference(_prefUseGpu, enabled.toString());
-    await _llmBackend.dispose();
-    notifyListeners();
-  }
-
-  Future<void> setUseCloudForMeals(bool enabled) async {
-    if (_useCloudForMeals == enabled) return;
-    _useCloudForMeals = enabled;
-    await db.setPreference(_prefUseCloudMeals, enabled.toString());
     notifyListeners();
   }
 
@@ -458,8 +259,6 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Triggers an immediate queue drain (for the Home top-right Sync icon and
-  /// Settings "Process Queue Now" action).
   Future<void> processQueueNow() async {
     await queue.processPending();
   }

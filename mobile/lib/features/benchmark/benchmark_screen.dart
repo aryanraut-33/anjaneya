@@ -1,11 +1,8 @@
-import 'dart:io';
-
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter_gemma/flutter_gemma.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ai/benchmark_models.dart';
 import '../../ai/corpus_loader.dart';
+import '../../ai/gemini_cloud_backend.dart';
 import '../../ai/gemma_engine_service.dart';
 import 'spoken_stt_spike_tab.dart';
 
@@ -28,15 +25,9 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
   static const Color _gold = Color(0xFFD4AF7A);
   static const Color _goldBg = Color(0xFF231D15);
 
-  static const String _defaultDeviceModelPath =
-      '/sdcard/Android/data/dev.anjaneya.anjaneya_mobile/files/gemma-4-E2B-it.litertlm';
-  static const String _filePickerCacheDir =
-      '/data/user/0/dev.anjaneya.anjaneya_mobile/cache/file_picker';
-
   BenchmarkCorpus? _corpus;
-  String _modelPath = _defaultDeviceModelPath;
-  bool _useNativeEngine = true;
-  bool _useGpuBackend = true;
+  String _cloudApiKey = '';
+  bool _useCloudApi = false;
   bool _useBatchedMode = false;
   bool _running = false;
   int _totalMs = 0;
@@ -46,24 +37,7 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
   @override
   void initState() {
     super.initState();
-    _resolveInitialModelPath();
     _loadCorpus();
-  }
-
-  void _resolveInitialModelPath() {
-    if (File(_defaultDeviceModelPath).existsSync()) return;
-    final cacheDir = Directory(_filePickerCacheDir);
-    if (!cacheDir.existsSync()) return;
-    try {
-      for (final entity in cacheDir.listSync(recursive: true, followLinks: false)) {
-        if (entity is File && entity.path.endsWith('.litertlm')) {
-          _modelPath = entity.path;
-          return;
-        }
-      }
-    } on FileSystemException {
-      // Fall back to default device path if cache directory is inaccessible (e.g. unit tests).
-    }
   }
 
   Future<void> _loadCorpus() async {
@@ -75,17 +49,6 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
     });
   }
 
-  Future<void> _pickLitertlmFile() async {
-    final res = await FilePicker.platform.pickFiles(type: FileType.any);
-    if (res != null && res.files.single.path != null) {
-      setState(() {
-        _modelPath = res.files.single.path!;
-        _useNativeEngine = true;
-        _statusMessage = 'Selected $_modelPath';
-      });
-    }
-  }
-
   Future<void> _runBenchmark() async {
     final corpus = _corpus;
     if (corpus == null || _running) return;
@@ -95,34 +58,14 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
       _statusMessage = 'Running 20-phrase corpus...';
     });
 
-    var lastStreamUpdateMs = 0;
     final LocalLlmBackend backend = widget.overrideBackend ??
-        (_useNativeEngine
-            ? FlutterGemmaLitertlmBackend(
-                preferredBackend:
-                    _useGpuBackend ? PreferredBackend.gpu : PreferredBackend.cpu,
-                onStreamProgress: (chars) {
-                  if (!mounted) return;
-                  final now = DateTime.now().millisecondsSinceEpoch;
-                  if (now - lastStreamUpdateMs < 250) return;
-                  lastStreamUpdateMs = now;
-                  setState(() {
-                    _statusMessage =
-                        'Running ${_results.length + 1} / ${corpus.phrases.length} ($chars chars)...';
-                  });
-                },
-              )
+        (_useCloudApi
+            ? GeminiCloudLlmBackend(apiKeyProvider: () => _cloudApiKey)
             : DryRunCorpusLlmBackend());
 
     try {
-      if (_useNativeEngine && !File(_modelPath).existsSync()) {
-        throw FileSystemException(
-          'Tap PICK .LITERTLM to select gemma-4-E2B-it.litertlm from Downloads',
-          _modelPath,
-        );
-      }
-      setState(() => _statusMessage = 'Loading ${backend.label}...');
-      await backend.initialize(modelPath: _modelPath);
+      setState(() => _statusMessage = 'Running ${backend.label}...');
+      await backend.initialize(modelPath: '');
       final service = GemmaExtractionService(backend: backend);
       final sw = Stopwatch()..start();
       final outcomes = await service.runCorpusBenchmark(
@@ -188,8 +131,7 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
           children: [
             SpokenSttSpikeTab(
               corpus: _corpus,
-              litertlmModelPath: _modelPath,
-              useGpuBackend: _useGpuBackend,
+              cloudApiKey: _cloudApiKey,
             ),
             ListView(
         padding: const EdgeInsets.all(16),
@@ -205,41 +147,30 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'LOCAL MODEL FILE (.LITERTLM)',
+                  'BYOK GEMINI 3.5 FLASH OR DRY-RUN',
                   style: TextStyle(color: _silver, fontSize: 11, fontWeight: FontWeight.w700),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  _modelPath,
-                  style: const TextStyle(color: _chalk, fontFamily: 'monospace', fontSize: 12),
+                const SizedBox(height: 8),
+                TextField(
+                  obscureText: true,
+                  style: const TextStyle(color: _chalk, fontSize: 13),
+                  decoration: const InputDecoration(
+                    hintText: 'Optional Google AI Studio key for live Cloud run',
+                  ),
+                  onChanged: (v) => setState(() => _cloudApiKey = v.trim()),
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _running ? null : _pickLitertlmFile,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: _gold,
-                          side: const BorderSide(color: _gold),
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        child: const Text('PICK .LITERTLM'),
-                      ),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _running ? null : _runBenchmark,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _chalk,
+                      foregroundColor: _bgCanvas,
+                      minimumSize: const Size.fromHeight(48),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: _running ? null : _runBenchmark,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _chalk,
-                          foregroundColor: _bgCanvas,
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        child: Text(_running ? 'RUNNING...' : 'RUN 20-PHRASE TEST'),
-                      ),
-                    ),
-                  ],
+                    child: Text(_running ? 'RUNNING...' : 'RUN 20-PHRASE TEST'),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -249,12 +180,12 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Use Native Gemma 4 E2B Engine (ADB-pushed)',
+                            'Use Live Gemini 3.5 Flash (BYOK)',
                             style: TextStyle(color: _chalk, fontSize: 13),
                           ),
                           Text(
-                            _useNativeEngine
-                                ? 'Invokes native Android LiteRT-LM channel'
+                            _useCloudApi
+                                ? 'Calls Gemini 3.5 Flash with your API key'
                                 : 'Dry-run corpus parser verification mode',
                             style: const TextStyle(color: _silver, fontSize: 11),
                           ),
@@ -262,39 +193,11 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
                       ),
                     ),
                     Switch.adaptive(
-                      value: _useNativeEngine,
+                      value: _useCloudApi,
                       activeThumbColor: _gold,
                       onChanged: _running
                           ? null
-                          : (v) => setState(() => _useNativeEngine = v),
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Accelerate on GPU (Uncheck for CPU)',
-                            style: TextStyle(color: _chalk, fontSize: 13),
-                          ),
-                          Text(
-                            _useGpuBackend
-                                ? 'GPU OpenCL delegate (speculative decoding off)'
-                                : 'CPU XNNPACK delegate',
-                            style: const TextStyle(color: _silver, fontSize: 11),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch.adaptive(
-                      value: _useGpuBackend,
-                      activeThumbColor: _gold,
-                      onChanged: _running || !_useNativeEngine
-                          ? null
-                          : (v) => setState(() => _useGpuBackend = v),
+                          : (v) => setState(() => _useCloudApi = v),
                     ),
                   ],
                 ),
@@ -310,8 +213,8 @@ class _BenchmarkScreenState extends State<BenchmarkScreen> {
                           ),
                           Text(
                             _useBatchedMode
-                                ? 'Cuts prompt prefill 3x for faster turnaround'
-                                : '1 phrase per Gemma session (safest)',
+                                ? 'Cuts prompt overhead 3x for faster turnaround'
+                                : '1 phrase per call (safest)',
                             style: const TextStyle(color: _silver, fontSize: 11),
                           ),
                         ],

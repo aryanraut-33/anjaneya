@@ -38,8 +38,6 @@ dependencies:
   cupertino_icons: ^1.0.8
   drift: ^2.26.0
   drift_flutter: ^0.2.4
-  flutter_gemma: ^1.11.4
-  flutter_gemma_litertlm: ^1.8.6
   flutter_local_notifications: ^19.0.0
   path_provider: ^2.1.5
   record: ^6.1.2

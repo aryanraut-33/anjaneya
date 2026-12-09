@@ -24,10 +24,7 @@ void main() {
 
       expect(find.textContaining('Loaded 20 corpus phrases'), findsOneWidget);
 
-      // Switch off Native .litertlm toggle in headless widget test to exercise Dry-Run path
-      await tester.tap(find.byType(Switch).first);
-      await tester.pumpAndSettle();
-
+      // Exercise Dry-Run path (Live Gemini 3.5 Flash toggle defaults to OFF)
       await tester.tap(find.text('RUN 20-PHRASE TEST'));
       await tester.pumpAndSettle();
 

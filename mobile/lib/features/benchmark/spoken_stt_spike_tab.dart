@@ -3,11 +3,11 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_gemma/flutter_gemma.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../ai/benchmark_models.dart';
+import '../../ai/gemini_cloud_backend.dart';
 import '../../ai/gemma_engine_service.dart';
 import '../../ai/llm_response_parser.dart';
 import '../../stt/local_stt_service.dart';
@@ -46,13 +46,11 @@ class SpokenSttSpikeTab extends StatefulWidget {
   const SpokenSttSpikeTab({
     super.key,
     required this.corpus,
-    required this.litertlmModelPath,
-    required this.useGpuBackend,
+    required this.cloudApiKey,
   });
 
   final BenchmarkCorpus? corpus;
-  final String litertlmModelPath;
-  final bool useGpuBackend;
+  final String cloudApiKey;
 
   @override
   State<SpokenSttSpikeTab> createState() => _SpokenSttSpikeTabState();
@@ -339,16 +337,15 @@ class _SpokenSttSpikeTabState extends State<SpokenSttSpikeTab> {
 
     setState(() {
       _isRunningGemma = true;
-      _statusNote = 'Running Gemma 4 E2B on live spoken transcript...';
+      _statusNote = 'Running extraction on live spoken transcript...';
     });
 
-    final backend = FlutterGemmaLitertlmBackend(
-      preferredBackend:
-          widget.useGpuBackend ? PreferredBackend.gpu : PreferredBackend.cpu,
-    );
+    final LocalLlmBackend backend = widget.cloudApiKey.trim().isNotEmpty
+        ? GeminiCloudLlmBackend(apiKeyProvider: () => widget.cloudApiKey)
+        : DryRunCorpusLlmBackend();
     final sw = Stopwatch()..start();
     try {
-      await backend.initialize(modelPath: widget.litertlmModelPath);
+      await backend.initialize(modelPath: '');
       final service = GemmaExtractionService(backend: backend);
       final out = await service.extractSingle(
         rawSttText: transcript,

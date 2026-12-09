@@ -1,15 +1,11 @@
 import 'dart:convert';
 import 'dart:developer' as developer;
-import 'dart:io';
-
-import 'package:flutter_gemma/flutter_gemma.dart';
-import 'package:flutter_gemma_litertlm/flutter_gemma_litertlm.dart';
 
 import 'benchmark_models.dart';
 import 'gemma_prompt_builder.dart';
 import 'llm_response_parser.dart';
 
-/// Backend contract for running local Gemma 4 E2B (.litertlm) inference.
+/// Backend contract for running structured meal LLM extraction.
 abstract class LocalLlmBackend {
   String get label;
   bool get isReady;
@@ -18,107 +14,13 @@ abstract class LocalLlmBackend {
   Future<void> dispose();
 }
 
-/// Live on-device Gemma 4 E2B backend backed by flutter_gemma + LiteRtLmEngine.
-class FlutterGemmaLitertlmBackend implements LocalLlmBackend {
-  FlutterGemmaLitertlmBackend({
-    this.preferredBackend = PreferredBackend.gpu,
-    this.onStreamProgress,
-  });
-
-  final PreferredBackend preferredBackend;
-  final void Function(int charsGenerated)? onStreamProgress;
-
-  InferenceModel? _model;
-  PreferredBackend? _activeBackend;
-  static bool _engineInitialized = false;
-
-  @override
-  String get label =>
-      'Gemma 4 E2B (${(_activeBackend ?? preferredBackend).name.toUpperCase()})';
-
-  @override
-  bool get isReady => _model != null;
-
-  @override
-  Future<void> initialize({required String modelPath}) async {
-    if (modelPath.startsWith('/sdcard/Download/') ||
-        modelPath.startsWith('/storage/emulated/0/Download/')) {
-      throw FileSystemException(
-        'Android blocks native C++ access to Downloads. Tap PICK .LITERTLM or use app files dir.',
-        modelPath,
-      );
-    }
-    if (!File(modelPath).existsSync()) {
-      throw FileSystemException('Model file not found or not readable', modelPath);
-    }
-
-    if (!_engineInitialized) {
-      await FlutterGemma.initialize(
-        inferenceEngines: const [LiteRtLmEngine()],
-      );
-      _engineInitialized = true;
-    }
-
-    await FlutterGemma.installModel(
-      modelType: ModelType.gemma4,
-      fileType: ModelFileType.litertlm,
-    ).fromFile(modelPath).install();
-
-    _model = await FlutterGemma.getActiveModel(
-      maxTokens: 2048,
-      preferredBackend: preferredBackend,
-      // Keep speculative decoding off: mtp_drafter OpenCL stalls Moto G54 GPU and triggers ANR.
-      enableSpeculativeDecoding: false,
-    );
-    _activeBackend = _model?.activeBackend;
-  }
-
-  @override
-  Future<String> generateRaw(String prompt, {int maxOutputTokens = 256}) async {
-    final model = _model;
-    if (model == null) {
-      throw const LlmParseException('Model is not initialized');
-    }
-
-    final session = await model.createSession(
-      temperature: 0.1,
-      topK: 1,
-      enableThinking: false,
-      maxOutputTokens: maxOutputTokens,
-    );
-    try {
-      await session.addQueryChunk(Message.text(text: prompt, isUser: true));
-      final buffer = StringBuffer();
-      await for (final chunk in session.getResponseAsync()) {
-        buffer.write(chunk);
-        onStreamProgress?.call(buffer.length);
-        await Future<void>.delayed(Duration.zero);
-      }
-      final response = buffer.toString();
-      if (response.trim().isEmpty) {
-        throw const LlmParseException('Empty response from Gemma 4 E2B');
-      }
-      return response;
-    } finally {
-      await session.close();
-    }
-  }
-
-  @override
-  Future<void> dispose() async {
-    await _model?.close();
-    _model = null;
-    _activeBackend = null;
-  }
-}
-
-/// Deterministic offline dry-run backend mirroring expected Gemma 4 E2B JSON output
-/// for UI walkthroughs, retry verification, and Mac/CI execution without the 2 GB file.
+/// Deterministic offline dry-run backend mirroring expected JSON output
+/// for UI walkthroughs, retry verification, and headless tests.
 class DryRunCorpusLlmBackend implements LocalLlmBackend {
   bool _ready = false;
 
   @override
-  String get label => 'Dry-Run Simulator (No .litertlm Loaded)';
+  String get label => 'Dry-Run Simulator';
 
   @override
   bool get isReady => _ready;

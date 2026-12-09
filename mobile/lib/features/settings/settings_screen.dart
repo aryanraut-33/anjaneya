@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/database/app_database.dart';
@@ -10,17 +9,9 @@ import '../queue/extraction_queue_service.dart';
 import '../queue/needs_review_sheet.dart';
 
 /// Minimal, borderless Settings screen separated strictly by razor-thin
-/// hairlines and quiet uppercase section labels (zero stacked boxes).
+/// hairlines and quiet uppercase section labels.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
-
-  String _basename(String path, String fallback) {
-    final trimmed = path.trim();
-    if (trimmed.isEmpty) return fallback;
-    final parts = trimmed.split('/');
-    final last = parts.isNotEmpty ? parts.last : trimmed;
-    return last.isEmpty ? fallback : last;
-  }
 
   String _maskApiKey(String key) {
     final trimmed = key.trim();
@@ -45,7 +36,7 @@ class SettingsScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Stored locally on this phone only. Used strictly for complex / non-staple meals when Cloud Meal Parsing is on.',
+              'Stored locally on this phone only. Used strictly for complex / non-staple meals via Gemini 3.5 Flash.',
               style: AnjaneyaTypography.bodyMuted,
             ),
             const SizedBox(height: AnjaneyaSpace.md),
@@ -94,15 +85,6 @@ class SettingsScreen extends StatelessWidget {
     textCtrl.dispose();
     if (saved != null) {
       await controller.setCloudApiKey(saved);
-    }
-  }
-
-  Future<void> _pickGemmaModel(BuildContext context) async {
-    final controller = AppScope.of(context);
-    final result = await FilePicker.platform.pickFiles(type: FileType.any);
-    final path = result?.files.single.path;
-    if (path != null && path.isNotEmpty) {
-      await controller.setGemmaModelPath(path);
     }
   }
 
@@ -218,7 +200,7 @@ class SettingsScreen extends StatelessWidget {
                         _ToggleRow(
                           title: 'Auto-Process After Dictation',
                           subtitle: isAuto
-                              ? 'Parses logs automatically'
+                              ? 'Workouts & staples instant; meals via Gemini'
                               : 'Queues logs until manual sync',
                           value: isAuto,
                           onChanged: (v) => controller.queue.setMode(
@@ -256,11 +238,11 @@ class SettingsScreen extends StatelessWidget {
 
             const SizedBox(height: AnjaneyaSpace.xl),
 
-            // Section 2: Meal & Voice Engines
-            const _SectionLabel('MEAL & VOICE ENGINES'),
+            // Section 2: Voice & Meal Engines
+            const _SectionLabel('VOICE & MEAL ENGINES'),
             _ActionRow(
               title: 'Speech Recognition',
-              subtitle: 'Whisper Base EN (int8) · Workouts parse instantly',
+              subtitle: 'Whisper Base EN (int8) · Workouts parse offline',
               trailing: controller.isSttReady
                   ? 'Loaded'
                   : controller.isSttLoading
@@ -275,43 +257,13 @@ class SettingsScreen extends StatelessWidget {
                   : () => controller.ensureSttReady(),
             ),
             const _Hairline(),
-            _ToggleRow(
-              title: 'Cloud Meal Parsing (BYOK)',
-              subtitle: controller.useCloudForMeals
-                  ? 'Gemini 3.5 Flash for non-staple meals'
-                  : '100% local Gemma 4 E2B for non-staple meals',
-              value: controller.useCloudForMeals,
-              onChanged: (v) => controller.setUseCloudForMeals(v),
-            ),
-            const _Hairline(),
             _ActionRow(
-              title: 'Gemini API Key',
-              subtitle: 'User-supplied key · never bundled',
+              title: 'Gemini API Key (BYOK)',
+              subtitle: 'Gemini 3.5 Flash · Non-staple meals only',
               trailing: _maskApiKey(controller.cloudApiKey),
               accentTrailing: controller.hasCloudApiKey,
-              dangerTrailing:
-                  controller.useCloudForMeals && !controller.hasCloudApiKey,
+              dangerTrailing: !controller.hasCloudApiKey,
               onTap: () => _editCloudApiKeyDialog(context),
-            ),
-            const _Hairline(),
-            _ActionRow(
-              title: 'Local Language Model',
-              subtitle: _basename(
-                controller.gemmaModelPath,
-                'Select .litertlm file',
-              ),
-              trailing: controller.hasGemmaModelFile ? 'Change' : 'Select',
-              accentTrailing: controller.hasGemmaModelFile,
-              dangerTrailing:
-                  !controller.useCloudForMeals && !controller.hasGemmaModelFile,
-              onTap: () => _pickGemmaModel(context),
-            ),
-            const _Hairline(),
-            _ToggleRow(
-              title: 'GPU Acceleration',
-              subtitle: 'OpenCL delegate for local Gemma',
-              value: controller.useGpu,
-              onChanged: (v) => controller.setUseGpu(v),
             ),
 
             const SizedBox(height: AnjaneyaSpace.xl),
@@ -392,7 +344,7 @@ class SettingsScreen extends StatelessWidget {
             const _SectionLabel('DIAGNOSTICS'),
             _ActionRow(
               title: 'Offline AI Benchmark',
-              subtitle: '20-phrase LLM & live STT test runner',
+              subtitle: '20-phrase extraction & live STT test runner',
               trailing: 'Open',
               onTap: () {
                 Navigator.of(context).push(
