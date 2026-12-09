@@ -5,17 +5,19 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'rest_timer_controller.dart';
 
-/// Android haptic + high-priority notification alert sink for [RestTimerController].
+/// Android native alarm audio + haptic + lockscreen alert sink for [RestTimerController].
 ///
-/// Delivers staged warning cues and completion alarms even when the screen is
-/// locked, and suppresses audio automatically when [RestAlertDelivery.hapticOnly]
-/// is active (e.g., while dictating via PTT).
+/// Plays real alarm-stream audio via `dev.anjaneya/rest_alarm` (`RingtoneManager.TYPE_ALARM`
+/// for completion alarm + `ToneGenerator` chimes for 60s/70s & 80s/90s cues), paired with
+/// haptics and lockscreen backup notifications. Automatically switches to haptic-only
+/// while dictating via PTT or when sound is disabled in Settings.
 class AndroidRestAlertSink implements RestAlertSink {
   AndroidRestAlertSink({FlutterLocalNotificationsPlugin? notifications})
       : _notifications = notifications ?? FlutterLocalNotificationsPlugin();
 
+  static const MethodChannel _alarmChannel =
+      MethodChannel('dev.anjaneya/rest_alarm');
   static const int _alarmNotificationId = 4100;
-  static const String _channelIdSound = 'anjaneya_rest_timer_sound';
   static const String _channelIdSilent = 'anjaneya_rest_timer_haptic';
 
   final FlutterLocalNotificationsPlugin _notifications;
@@ -34,6 +36,19 @@ class AndroidRestAlertSink implements RestAlertSink {
     _initialized = true;
   }
 
+  Future<void> _invokeAlarmChannel(
+    String method, [
+    Map<String, Object?>? arguments,
+  ]) async {
+    try {
+      await _alarmChannel.invokeMethod<void>(method, arguments);
+    } on MissingPluginException {
+      // Headless unit/widget tests without Android platform channel.
+    } on PlatformException {
+      // Gracefully ignore platform audio errors.
+    }
+  }
+
   @override
   Future<void> onAlert({
     required RestAlertEvent event,
@@ -41,24 +56,37 @@ class AndroidRestAlertSink implements RestAlertSink {
     required RestTimerMode mode,
   }) async {
     if (event == RestAlertEvent.alarmStopped) {
+      await _invokeAlarmChannel('stopAlarm');
       await _notifications.cancel(_alarmNotificationId);
       return;
     }
 
+    final playSound = delivery == RestAlertDelivery.hapticAndSound;
+
     switch (event) {
       case RestAlertEvent.cue1Warning:
         await HapticFeedback.mediumImpact();
+        if (playSound) {
+          await _invokeAlarmChannel('playCue', {'step': 1});
+        }
       case RestAlertEvent.cue2Warning:
         await HapticFeedback.heavyImpact();
+        if (playSound) {
+          await _invokeAlarmChannel('playCue', {'step': 2});
+        }
       case RestAlertEvent.completionAlarmStart:
         await HapticFeedback.vibrate();
+        if (playSound) {
+          await _invokeAlarmChannel('startAlarm');
+        }
       case RestAlertEvent.alarmStopped:
         break;
     }
 
+    // Also post a silent lockscreen heads-up banner with vibration so the user
+    // can see which rest timer completed while the real alarm stream rings.
     await ensureInitialized();
 
-    final playSound = delivery == RestAlertDelivery.hapticAndSound;
     final vibrationPattern = switch (event) {
       RestAlertEvent.cue1Warning => Int64List.fromList([0, 180]),
       RestAlertEvent.cue2Warning => Int64List.fromList([0, 140, 90, 140]),
@@ -69,21 +97,21 @@ class AndroidRestAlertSink implements RestAlertSink {
 
     final title = switch (event) {
       RestAlertEvent.cue1Warning =>
-        '${mode.displayLabel} • ${mode.cue1RemainingSeconds}s left',
+        '${mode.displayLabel} · ${mode.cue1RemainingSeconds}s left',
       RestAlertEvent.cue2Warning =>
-        '${mode.displayLabel} • ${mode.cue2RemainingSeconds}s left',
+        '${mode.displayLabel} · ${mode.cue2RemainingSeconds}s left',
       RestAlertEvent.completionAlarmStart => 'GO! ${mode.displayLabel} Complete',
       RestAlertEvent.alarmStopped => '',
     };
 
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
-        playSound ? _channelIdSound : _channelIdSilent,
-        playSound ? 'Rest Timer Alerts' : 'Rest Timer Haptic Cues',
-        channelDescription: 'Anjaneya offline gym rest timer cues and alarms',
-        importance: Importance.max,
+        _channelIdSilent,
+        'Rest Timer Alerts',
+        channelDescription: 'Anjaneya offline gym rest timer status',
+        importance: Importance.high,
         priority: Priority.high,
-        playSound: playSound,
+        playSound: false,
         enableVibration: true,
         vibrationPattern: vibrationPattern,
         onlyAlertOnce: false,
@@ -94,7 +122,7 @@ class AndroidRestAlertSink implements RestAlertSink {
       _alarmNotificationId,
       title,
       event == RestAlertEvent.completionAlarmStart
-          ? 'Tap to silence or begin your next set'
+          ? 'Open Anjaneya to silence or begin your next set'
           : 'Get ready for your next set',
       details,
     );
@@ -106,6 +134,7 @@ class AndroidRestAlertSink implements RestAlertSink {
     required DateTime? endsAt,
   }) async {
     if (activeMode == null || endsAt == null) {
+      await _invokeAlarmChannel('stopAlarm');
       await _notifications.cancel(_alarmNotificationId);
     }
   }

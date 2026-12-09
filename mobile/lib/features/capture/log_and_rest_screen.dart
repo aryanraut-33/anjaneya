@@ -47,7 +47,10 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
       _prewarmStarted = true;
       final controller = AppScope.of(context);
       if (controller.hasSttModelDir && !controller.isSttReady) {
-        unawaited(controller.ensureSttReady());
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          unawaited(controller.ensureSttReady());
+        });
       }
     }
   }
