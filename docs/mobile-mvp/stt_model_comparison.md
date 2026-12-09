@@ -47,10 +47,9 @@
 
 ---
 
-## 4. Locked Decision for `M3A`
+## 4. Key Engineering Decision (KED) — Finalized Default
 
-> **Locked Choice (`2026-12-09`)**: **`sherpa_onnx` + Moonshine Base (`int8` ONNX)** as primary, with **Whisper (`int8` ONNX)** as fallback.
+> **KED (`2026-12-09`)**: **`sherpa_onnx` + Whisper Base EN (`int8` ONNX)** is finalized as the default offline STT engine for Anjaneya Mobile MVP (`v1.0-mobile`). **Moonshine Base** has been removed completely after live on-device comparison on Moto G54 5G.
 
-1. **Runtime (`sherpa_onnx`)**: Single Flutter runtime (`SherpaOnnxSttService`) running natively on Android `arm64-v8a` in a worker `Isolate`, supporting both Moonshine and Whisper behind one interface.
-2. **Primary Model — `Moonshine Base (int8 / ONNX)`**: Because `Gemma 4 E2B` already passed **`20 / 20`** on noisy phonetic spellings (`"turdal"`, `"dumbell"`, `"barbel"`, `"panir burji"`), Anjaneya prioritizes **sub-second STT turnaround** and **low RAM/thermal overhead** between gym sets without `30s` zero-padding.
-3. **Fallback Model — `Whisper (Base / Small int8 ONNX)`**: Kept ready as a drop-in fallback via `sherpa_onnx` only if `M3A`’s spoken 20-phrase Airplane Mode verification drops below `19 / 20` end-to-end accuracy.
+1. **Runtime (`sherpa_onnx`)**: Single Flutter runtime (`SherpaOnnxSttService`) running natively on Android `arm64-v8a` in a persistent background worker `Isolate`.
+2. **Default Model — `Whisper Base EN (int8 ONNX)`** (`~153 MB` on disk: `base.en-encoder.int8.onnx`, `base.en-decoder.int8.onnx`, `base.en-tokens.txt`): Selected over Moonshine Base (removed) and Qwen3-ASR 0.6B (`~938 MB`) for the best balance of Indian-English & gym/food transcription accuracy, compact footprint, and coexistence with `Gemma 4 E2B`.
