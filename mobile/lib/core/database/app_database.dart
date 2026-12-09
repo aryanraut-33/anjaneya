@@ -394,6 +394,72 @@ class AppDatabase extends _$AppDatabase {
     return (delete(workoutSets)..where((t) => t.id.equals(id))).go();
   }
 
+  /// Inserts a workout set directly (e.g. manual add or resolving a `needs_review` log).
+  Future<int> insertManualWorkoutSet({
+    required String loggedDate,
+    required String exerciseName,
+    required int setNumber,
+    required double weightKg,
+    required int reps,
+    int? logId,
+  }) {
+    return transaction(() async {
+      final id = await into(workoutSets).insert(
+        WorkoutSetsCompanion.insert(
+          logId: Value(logId),
+          loggedDate: loggedDate,
+          exerciseName: exerciseName.trim(),
+          setNumber: setNumber,
+          weightKg: weightKg,
+          reps: reps,
+          isEdited: const Value(true),
+        ),
+      );
+      if (logId != null) {
+        await (update(rawVoiceLogs)..where((t) => t.id.equals(logId))).write(
+          const RawVoiceLogsCompanion(
+            parseStatus: Value(VoiceLogStatus.parsed),
+            errorNote: Value(null),
+          ),
+        );
+      }
+      return id;
+    });
+  }
+
+  /// Streams all workout sets whose `loggedDate` (`YYYY-MM-DD`) falls in `[startDate, endDate]`.
+  Stream<List<WorkoutSet>> watchWorkoutSetsInRange(
+    String startDate,
+    String endDate,
+  ) {
+    return (select(workoutSets)
+          ..where(
+            (t) =>
+                t.loggedDate.isBiggerOrEqualValue(startDate) &
+                t.loggedDate.isSmallerOrEqualValue(endDate),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+        .watch();
+  }
+
+  /// Returns the latest `YYYY-MM-DD` date that has either a workout set or diet entry.
+  Future<String?> getMostRecentLoggedDate() async {
+    final latestWorkout = await (select(workoutSets)
+          ..orderBy([(t) => OrderingTerm.desc(t.loggedDate)])
+          ..limit(1))
+        .getSingleOrNull();
+    final latestDiet = await (select(dietEntries)
+          ..orderBy([(t) => OrderingTerm.desc(t.loggedDate)])
+          ..limit(1))
+        .getSingleOrNull();
+
+    final wDate = latestWorkout?.loggedDate;
+    final dDate = latestDiet?.loggedDate;
+    if (wDate == null) return dDate;
+    if (dDate == null) return wDate;
+    return wDate.compareTo(dDate) >= 0 ? wDate : dDate;
+  }
+
   // ---------------------------------------------------------------------------
   // Diet Entries CRUD & Deterministic Macro Math
   // ---------------------------------------------------------------------------
@@ -461,6 +527,65 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> deleteDietEntry(int id) {
     return (delete(dietEntries)..where((t) => t.id.equals(id))).go();
+  }
+
+  /// Inserts a diet entry directly (e.g. manual add or resolving a `needs_review` log).
+  Future<int> insertManualDietEntry({
+    required String loggedDate,
+    required String mealSlot,
+    required String itemName,
+    required String quantityLabel,
+    required double kcal,
+    required double proteinG,
+    required double carbsG,
+    required double fatG,
+    int? logId,
+  }) {
+    return transaction(() async {
+      final id = await into(dietEntries).insert(
+        DietEntriesCompanion.insert(
+          logId: Value(logId),
+          loggedDate: loggedDate,
+          mealSlot: mealSlot,
+          itemName: itemName.trim(),
+          quantityLabel: quantityLabel.trim(),
+          kcal: kcal,
+          proteinG: proteinG,
+          carbsG: carbsG,
+          fatG: fatG,
+          isEdited: const Value(true),
+        ),
+      );
+      if (logId != null) {
+        await (update(rawVoiceLogs)..where((t) => t.id.equals(logId))).write(
+          const RawVoiceLogsCompanion(
+            parseStatus: Value(VoiceLogStatus.parsed),
+            errorNote: Value(null),
+          ),
+        );
+      }
+      return id;
+    });
+  }
+
+  /// Streams all diet entries whose `loggedDate` (`YYYY-MM-DD`) falls in `[startDate, endDate]`.
+  Stream<List<DietEntry>> watchDietEntriesInRange(
+    String startDate,
+    String endDate,
+  ) {
+    return (select(dietEntries)
+          ..where(
+            (t) =>
+                t.loggedDate.isBiggerOrEqualValue(startDate) &
+                t.loggedDate.isSmallerOrEqualValue(endDate),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+        .watch();
+  }
+
+  /// Dismisses a `needs_review` raw voice log permanently.
+  Future<void> deleteVoiceLog(int id) {
+    return (delete(rawVoiceLogs)..where((t) => t.id.equals(id))).go();
   }
 
   // ---------------------------------------------------------------------------
