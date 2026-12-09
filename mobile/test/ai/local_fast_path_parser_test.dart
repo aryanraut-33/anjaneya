@@ -66,6 +66,32 @@ void main() {
     expect(r4.entry?.workout?.exerciseName, 'Barbell Bench Press');
     expect(r4.entry?.workout?.weightKg, 60.0);
     expect(r4.entry?.workout?.reps, 8);
+
+    // Whisper homophones: "set to" -> set 2, "set too" -> set 2, "set won" -> set 1,
+    // "to reps" -> 2 reps, "one hundred twenty kg" -> 120 kg
+    final r5 = LocalFastPathParser.parse(
+      'bench press set to sixty kg twelve reps',
+    );
+    expect(r5.decision, FastPathDecision.matched);
+    expect(r5.entry?.workout?.setNumber, 2);
+    expect(r5.entry?.workout?.weightKg, 60.0);
+    expect(r5.entry?.workout?.reps, 12);
+
+    final r6 = LocalFastPathParser.parse(
+      'barbell squat set won one hundred twenty kg ate reps',
+    );
+    expect(r6.decision, FastPathDecision.matched);
+    expect(r6.entry?.workout?.setNumber, 1);
+    expect(r6.entry?.workout?.weightKg, 120.0);
+    expect(r6.entry?.workout?.reps, 8);
+
+    final r7 = LocalFastPathParser.parse(
+      'overhead press set for 40 kg to reps',
+    );
+    expect(r7.decision, FastPathDecision.matched);
+    expect(r7.entry?.workout?.setNumber, 4);
+    expect(r7.entry?.workout?.weightKg, 40.0);
+    expect(r7.entry?.workout?.reps, 2);
   });
 
   test('malformed workout routes to workoutNeedsReview and never delegates to LLM', () {

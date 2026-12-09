@@ -164,10 +164,47 @@ class LocalFastPathParser {
         .replaceAll(RegExp(r'\brep\b'), 'reps')
         .replaceAll(RegExp(r'\bpull\s+down\b'), 'pulldown')
         .replaceAll(RegExp(r'\bpush\s+down\b'), 'pushdown')
-        .replaceAll(RegExp(r'\b(\d+(?:\.\d+)?)(kg|lbs|reps)\b'), r'$1 $2');
+        .replaceAllMapped(
+          RegExp(r'\b(\d+(?:\.\d+)?)(kg|lbs|reps)\b'),
+          (m) => '${m.group(1)} ${m.group(2)}',
+        );
+
+    // Fix Whisper homophones in unambiguous gym slot positions:
+    // - "set to" / "set too" -> "set 2", "set won" -> "set 1", "set ate" -> "set 8"
+    // - "set for <weight>" -> "set 4 <weight>"
+    // - "to/too/won/for/ate" right before "kg|lbs|reps"
+    text = text
+        .replaceAll(RegExp(r'\bset\s+(?:to|too)\b'), 'set 2')
+        .replaceAll(RegExp(r'\bset\s+won\b'), 'set 1')
+        .replaceAll(RegExp(r'\bset\s+ate\b'), 'set 8')
+        .replaceAllMapped(
+          RegExp(r'\bset\s+for\s+(?=\d|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)'),
+          (_) => 'set 4 ',
+        )
+        .replaceAllMapped(
+          RegExp(r'\b(?:to|too)\s+(kg|lbs|reps)\b'),
+          (m) => '2 ${m.group(1)}',
+        )
+        .replaceAllMapped(
+          RegExp(r'\bwon\s+(kg|lbs|reps)\b'),
+          (m) => '1 ${m.group(1)}',
+        )
+        .replaceAllMapped(
+          RegExp(r'\bfor\s+(kg|lbs|reps)\b'),
+          (m) => '4 ${m.group(1)}',
+        )
+        .replaceAllMapped(
+          RegExp(r'\bate\s+(kg|lbs|reps)\b'),
+          (m) => '8 ${m.group(1)}',
+        );
 
     // Convert spoken number words into numeric tokens.
     text = _replaceSpokenNumbers(text);
+    // Handle mixed digit + "point" + digit (e.g. "12 point 5" -> "12.5").
+    text = text.replaceAllMapped(
+      RegExp(r'\b(\d+)\s+point\s+(\d+)\b'),
+      (m) => '${m.group(1)}.${m.group(2)}',
+    );
     return text.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
@@ -181,7 +218,34 @@ class LocalFastPathParser {
       int? val;
       var consumed = 1;
 
-      if (_tensWords.containsKey(t)) {
+      if (_singleNumberWords.containsKey(t) &&
+          i + 1 < tokens.length &&
+          tokens[i + 1] == 'hundred') {
+        val = _singleNumberWords[t]! * 100;
+        consumed = 2;
+        if (i + consumed < tokens.length && tokens[i + consumed] == 'and') {
+          consumed += 1;
+        }
+        if (i + consumed < tokens.length &&
+            _tensWords.containsKey(tokens[i + consumed])) {
+          val += _tensWords[tokens[i + consumed]]!;
+          consumed += 1;
+          if (i + consumed < tokens.length &&
+              _singleNumberWords.containsKey(tokens[i + consumed])) {
+            final ones = _singleNumberWords[tokens[i + consumed]]!;
+            if (ones > 0 && ones < 10) {
+              val += ones;
+              consumed += 1;
+            }
+          }
+        } else if (i + consumed < tokens.length &&
+            _singleNumberWords.containsKey(tokens[i + consumed])) {
+          val += _singleNumberWords[tokens[i + consumed]]!;
+          consumed += 1;
+        }
+      } else if (t == 'hundred') {
+        val = 100;
+      } else if (_tensWords.containsKey(t)) {
         val = _tensWords[t]!;
         if (i + 1 < tokens.length && _singleNumberWords.containsKey(tokens[i + 1])) {
           final ones = _singleNumberWords[tokens[i + 1]]!;
