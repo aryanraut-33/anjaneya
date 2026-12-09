@@ -1,39 +1,36 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Three-layer design token system derived strictly from the locked Figma file
-/// `anjaneya_final` (`pI4Oby8jDdCZ5EqG5u5WcG`).
-///
-/// Layer 1: Primitives (`_Primitives`)
-/// Layer 2: Semantic colors, spacing, radii (`AnjaneyaColors`, `AnjaneyaSpace`, `AnjaneyaRadius`)
-/// Layer 3: Typography & ThemeData (`AnjaneyaTypography`, `AnjaneyaTheme`)
+/// Three-layer design token system derived from the locked Figma `anjaneya_final`
+/// visual language, refined with Plus Jakarta Sans + Outfit sans-serif typography
+/// and subtle obsidian glass surfaces.
 abstract final class _Primitives {
-  static const Color obsidian950 = Color(0xFF08080A);
-  static const Color obsidian900 = Color(0xFF101115);
-  static const Color obsidian850 = Color(0xFF14151A);
-  static const Color obsidian800 = Color(0xFF1A1B22);
-  static const Color obsidian700 = Color(0xFF262830);
+  static const Color obsidian950 = Color(0xFF070709);
+  static const Color obsidian900 = Color(0xFF0E0F13);
+  static const Color obsidian850 = Color(0xFF121318);
+  static const Color obsidian800 = Color(0xFF191B22);
+  static const Color obsidian700 = Color(0xFF23252E);
 
-  static const Color chalkWhite = Color(0xFFF5F4F0);
-  static const Color silver300 = Color(0xFFB5B8C0);
-  static const Color silver500 = Color(0xFF8A8D96);
-  static const Color silver700 = Color(0xFF565963);
+  static const Color chalkWhite = Color(0xFFF4F3EE);
+  static const Color silver300 = Color(0xFFB4B7C0);
+  static const Color silver500 = Color(0xFF838690);
+  static const Color silver700 = Color(0xFF4F525C);
 
   static const Color gold400 = Color(0xFFD4AF7A);
-  static const Color gold500 = Color(0xFFC49B63);
-  static const Color goldTint = Color(0x22D4AF7A);
+  static const Color gold500 = Color(0xFFC29A62);
+  static const Color goldTint = Color(0x1FD4AF7A);
 
   static const Color danger400 = Color(0xFFE07A68);
-  static const Color dangerTint = Color(0x22E07A68);
+  static const Color dangerTint = Color(0x1FE07A68);
 }
 
-/// Semantic color tokens used across all Anjaneya screens and components.
 abstract final class AnjaneyaColors {
   static const Color background = _Primitives.obsidian950;
-  static const Color surface = _Primitives.obsidian850;
-  static const Color surfaceElevated = _Primitives.obsidian800;
-  static const Color dockSurface = _Primitives.obsidian900;
+  static const Color surface = _Primitives.obsidian900;
+  static const Color surfaceElevated = _Primitives.obsidian850;
+  static const Color dockSurface = Color(0xCC111217);
   static const Color border = _Primitives.obsidian700;
-  static const Color hairline = Color(0xFF1E2027);
+  static const Color hairline = Color(0xFF1A1C23);
+  static const Color glassBorder = Color(0x18FFFFFF);
 
   static const Color textPrimary = _Primitives.chalkWhite;
   static const Color textSecondary = _Primitives.silver300;
@@ -48,8 +45,8 @@ abstract final class AnjaneyaColors {
   static const Color primaryButtonBg = _Primitives.chalkWhite;
   static const Color primaryButtonFg = _Primitives.obsidian950;
 
-  static const Color trackMuted = Color(0xFF22242C);
-  static const Color trackSecondary = Color(0xFF343742);
+  static const Color trackMuted = Color(0xFF1D1F27);
+  static const Color trackSecondary = Color(0xFF2E313C);
   static const Color ringSecondary = Color(0xFF8A8D96);
 
   static const Color danger = _Primitives.danger400;
@@ -67,79 +64,90 @@ abstract final class AnjaneyaSpace {
 }
 
 abstract final class AnjaneyaRadius {
-  static const double sm = 10;
-  static const double md = 16;
-  static const double lg = 22;
+  static const double sm = 12;
+  static const double md = 18;
+  static const double lg = 24;
   static const double pill = 999;
 }
 
 abstract final class AnjaneyaTypography {
+  static const String displayFamily = 'Outfit';
+  static const String bodyFamily = 'PlusJakartaSans';
   static const List<FontFeature> tabular = [FontFeature.tabularFigures()];
 
   static const TextStyle displayTitle = TextStyle(
-    fontSize: 28,
-    fontWeight: FontWeight.w800,
-    letterSpacing: 0.8,
-    height: 1.08,
+    fontFamily: displayFamily,
+    fontSize: 21,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 1.5,
+    height: 1.15,
     color: AnjaneyaColors.textPrimary,
   );
 
   static const TextStyle heroTitle = TextStyle(
-    fontSize: 26,
-    fontWeight: FontWeight.w800,
-    letterSpacing: 0.6,
-    height: 1.1,
+    fontFamily: displayFamily,
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 1.1,
+    height: 1.15,
     color: AnjaneyaColors.textPrimary,
   );
 
   static const TextStyle timerDisplay = TextStyle(
-    fontSize: 52,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 2.0,
+    fontFamily: displayFamily,
+    fontSize: 50,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 2.4,
     height: 1.0,
     color: AnjaneyaColors.textPrimary,
     fontFeatures: tabular,
   );
 
   static const TextStyle sectionTitle = TextStyle(
-    fontSize: 18,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 0.2,
+    fontFamily: bodyFamily,
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.1,
     color: AnjaneyaColors.textPrimary,
   );
 
   static const TextStyle microLabel = TextStyle(
-    fontSize: 11,
+    fontFamily: bodyFamily,
+    fontSize: 10,
     fontWeight: FontWeight.w600,
-    letterSpacing: 1.1,
+    letterSpacing: 1.3,
     color: AnjaneyaColors.textMuted,
   );
 
   static const TextStyle body = TextStyle(
-    fontSize: 15,
+    fontFamily: bodyFamily,
+    fontSize: 14,
     fontWeight: FontWeight.w400,
-    height: 1.35,
+    height: 1.4,
     color: AnjaneyaColors.textPrimary,
   );
 
   static const TextStyle bodyMuted = TextStyle(
-    fontSize: 13,
+    fontFamily: bodyFamily,
+    fontSize: 12.5,
     fontWeight: FontWeight.w400,
-    height: 1.35,
+    height: 1.4,
     color: AnjaneyaColors.textMuted,
   );
 
   static const TextStyle metricValue = TextStyle(
-    fontSize: 16,
+    fontFamily: bodyFamily,
+    fontSize: 14.5,
     fontWeight: FontWeight.w600,
-    letterSpacing: 0.2,
+    letterSpacing: 0.15,
     color: AnjaneyaColors.textPrimary,
     fontFeatures: tabular,
   );
 
   static const TextStyle metricLarge = TextStyle(
-    fontSize: 24,
-    fontWeight: FontWeight.w800,
+    fontFamily: displayFamily,
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
     letterSpacing: 0.3,
     color: AnjaneyaColors.textPrimary,
     fontFeatures: tabular,
@@ -151,6 +159,11 @@ abstract final class AnjaneyaTheme {
     final base = ThemeData.dark(useMaterial3: true);
     return base.copyWith(
       scaffoldBackgroundColor: AnjaneyaColors.background,
+      textTheme: base.textTheme.apply(
+        fontFamily: AnjaneyaTypography.bodyFamily,
+        bodyColor: AnjaneyaColors.textPrimary,
+        displayColor: AnjaneyaColors.textPrimary,
+      ),
       colorScheme: const ColorScheme.dark(
         surface: AnjaneyaColors.surface,
         primary: AnjaneyaColors.textPrimary,
@@ -165,24 +178,24 @@ abstract final class AnjaneyaTheme {
         fillColor: AnjaneyaColors.background,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AnjaneyaSpace.md,
-          vertical: 14,
+          vertical: 13,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
-          borderSide: const BorderSide(color: AnjaneyaColors.border),
+          borderSide: const BorderSide(color: AnjaneyaColors.hairline),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
-          borderSide: const BorderSide(color: AnjaneyaColors.border),
+          borderSide: const BorderSide(color: AnjaneyaColors.hairline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
-          borderSide: const BorderSide(color: AnjaneyaColors.accent, width: 1.2),
+          borderSide: const BorderSide(color: AnjaneyaColors.accent, width: 1.1),
         ),
         hintStyle: AnjaneyaTypography.bodyMuted,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AnjaneyaColors.surface,
+        backgroundColor: AnjaneyaColors.surfaceElevated,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
@@ -196,7 +209,7 @@ abstract final class AnjaneyaTheme {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
-          side: const BorderSide(color: AnjaneyaColors.border),
+          side: const BorderSide(color: AnjaneyaColors.hairline),
         ),
       ),
     );

@@ -4,13 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'anjaneya_tokens.dart';
 
-/// Standard obsidian surface card with a crisp 1px hairline border.
+/// Subtle obsidian surface with a razor-thin hairline border.
 class AnjaneyaCard extends StatelessWidget {
   const AnjaneyaCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(AnjaneyaSpace.md),
-    this.borderColor = AnjaneyaColors.border,
+    this.borderColor = AnjaneyaColors.hairline,
     this.backgroundColor = AnjaneyaColors.surface,
     this.radius = AnjaneyaRadius.md,
   });
@@ -27,7 +27,7 @@ class AnjaneyaCard extends StatelessWidget {
       color: backgroundColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
-        side: BorderSide(color: borderColor, width: 1),
+        side: BorderSide(color: borderColor, width: 0.9),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -38,37 +38,137 @@ class AnjaneyaCard extends StatelessWidget {
   }
 }
 
-/// Subtle moody hero card matching the locked Figma `UPPER PUSH DAY` surface.
+/// Moody editorial hero card matching the locked Figma `UPPER PUSH DAY` surface,
+/// with optional full-bleed background photography darkened by a luxury obsidian scrim.
 class AnjaneyaHeroCard extends StatelessWidget {
   const AnjaneyaHeroCard({
     super.key,
     required this.child,
+    this.imageAsset = 'assets/images/hero-barbell.jpg',
     this.padding = const EdgeInsets.all(AnjaneyaSpace.lg),
   });
 
+  final Widget child;
+  final String? imageAsset;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: AnjaneyaColors.surface,
+          borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
+          border: Border.all(color: AnjaneyaColors.glassBorder, width: 0.8),
+        ),
+        child: Stack(
+          children: [
+            if (imageAsset != null)
+              Positioned.fill(
+                child: ColorFiltered(
+                  colorFilter: const ColorFilter.matrix(<double>[
+                    0.22, 0.55, 0.08, 0, -10,
+                    0.20, 0.52, 0.08, 0, -12,
+                    0.18, 0.45, 0.08, 0, -16,
+                    0, 0, 0, 0.42, 0,
+                  ]),
+                  child: Image.asset(
+                    imageAsset!,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.centerRight,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      const Color(0xF00B0C10),
+                      const Color(0xCC0D0E12),
+                      const Color(0x8815120E),
+                    ],
+                    stops: const [0.0, 0.55, 1.0],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: padding,
+              child: child,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Editorial meal-slot banner with subtle food photography peeking from the right
+/// beneath a dark obsidian scrim, matching `03-meals-macros.png`.
+class AnjaneyaImageBanner extends StatelessWidget {
+  const AnjaneyaImageBanner({
+    super.key,
+    required this.imageAsset,
+    required this.child,
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: AnjaneyaSpace.md,
+      vertical: 14,
+    ),
+  });
+
+  final String imageAsset;
   final Widget child;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
-        border: Border.all(color: AnjaneyaColors.hairline, width: 1),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF17181E),
-            Color(0xFF111216),
-            Color(0xFF1A1713),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AnjaneyaRadius.md),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AnjaneyaColors.surface,
+          borderRadius: BorderRadius.circular(AnjaneyaRadius.md),
+          border: Border.all(color: AnjaneyaColors.glassBorder, width: 0.8),
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Opacity(
+                opacity: 0.34,
+                child: Image.asset(
+                  imageAsset,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.centerRight,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      const Color(0xF50C0D11),
+                      const Color(0xCC0F1014),
+                      const Color(0x88141210),
+                    ],
+                    stops: const [0.0, 0.48, 1.0],
+                  ),
+                ),
+              ),
+            ),
+            Padding(padding: padding, child: child),
           ],
-          stops: [0.0, 0.55, 1.0],
         ),
       ),
-      child: child,
     );
   }
 }
@@ -81,7 +181,7 @@ class DualArcRing extends StatelessWidget {
     required this.outerProgress,
     required this.innerProgress,
     required this.centerLabel,
-    this.size = 110,
+    this.size = 104,
   });
 
   final double outerProgress;
@@ -102,7 +202,7 @@ class DualArcRing extends StatelessWidget {
         child: Center(
           child: Text(
             centerLabel,
-            style: AnjaneyaTypography.metricLarge.copyWith(fontSize: 22),
+            style: AnjaneyaTypography.metricLarge.copyWith(fontSize: 19),
           ),
         ),
       ),
@@ -122,10 +222,10 @@ class _DualArcRingPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    const outerStroke = 7.0;
-    const innerStroke = 4.5;
+    const outerStroke = 6.0;
+    const innerStroke = 4.0;
     final outerRadius = (size.width / 2) - outerStroke;
-    final innerRadius = outerRadius - 11;
+    final innerRadius = outerRadius - 10;
     const startAngle = -math.pi / 2;
 
     final outerTrack = Paint()
@@ -191,7 +291,6 @@ class RhythmLineChart extends StatelessWidget {
     required this.activeIndex,
   });
 
-  /// Normalized `[0.0, 1.0]` activity scores for 7 days.
   final List<double> values;
   final List<String> dayLabels;
   final int activeIndex;
@@ -202,7 +301,7 @@ class RhythmLineChart extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: 82,
+          height: 76,
           child: CustomPaint(
             painter: _RhythmLinePainter(
               values: values,
@@ -283,7 +382,7 @@ class _RhythmLinePainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          AnjaneyaColors.accent.withValues(alpha: 0.28),
+          AnjaneyaColors.accent.withValues(alpha: 0.24),
           AnjaneyaColors.accent.withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
@@ -293,7 +392,7 @@ class _RhythmLinePainter extends CustomPainter {
     final strokePaint = Paint()
       ..color = AnjaneyaColors.accent
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
+      ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round;
 
     canvas.drawPath(linePath, strokePaint);
@@ -302,12 +401,12 @@ class _RhythmLinePainter extends CustomPainter {
     final activePoint = points[idx];
     canvas.drawCircle(
       activePoint,
-      8,
-      Paint()..color = AnjaneyaColors.accent.withValues(alpha: 0.25),
+      7.5,
+      Paint()..color = AnjaneyaColors.accent.withValues(alpha: 0.24),
     );
     canvas.drawCircle(
       activePoint,
-      4,
+      3.8,
       Paint()..color = AnjaneyaColors.accent,
     );
   }
@@ -355,7 +454,7 @@ class MacroProgressBar extends StatelessWidget {
                   child: Text(
                     '${_fmtGram(currentGrams)}g  /  ${targetGrams.round()}g',
                     style:
-                        AnjaneyaTypography.metricValue.copyWith(fontSize: 13),
+                        AnjaneyaTypography.metricValue.copyWith(fontSize: 12.5),
                   ),
                 ),
               ),
@@ -366,7 +465,7 @@ class MacroProgressBar extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
           child: SizedBox(
-            height: 4,
+            height: 3.5,
             child: Stack(
               children: [
                 Container(color: AnjaneyaColors.trackMuted),
@@ -388,7 +487,6 @@ class MacroProgressBar extends StatelessWidget {
   }
 }
 
-/// Standard modal sheet drag handle matching locked Figma sheets.
 class SheetDragHandle extends StatelessWidget {
   const SheetDragHandle({super.key});
 
@@ -396,8 +494,8 @@ class SheetDragHandle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Container(
-        width: 40,
-        height: 4,
+        width: 36,
+        height: 3.5,
         margin: const EdgeInsets.only(bottom: AnjaneyaSpace.md),
         decoration: BoxDecoration(
           color: AnjaneyaColors.textSubtle,
@@ -408,13 +506,12 @@ class SheetDragHandle extends StatelessWidget {
   }
 }
 
-/// High-contrast chalk-white primary pill CTA button.
 class AnjaneyaPrimaryPillButton extends StatelessWidget {
   const AnjaneyaPrimaryPillButton({
     super.key,
     required this.label,
     required this.onPressed,
-    this.padding = const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+    this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
   });
 
   final String label;
@@ -432,11 +529,12 @@ class AnjaneyaPrimaryPillButton extends StatelessWidget {
         disabledForegroundColor: AnjaneyaColors.textMuted,
         elevation: 0,
         padding: padding,
-        minimumSize: const Size(44, 44),
+        minimumSize: const Size(44, 42),
         shape: const StadiumBorder(),
         textStyle: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
+          fontFamily: AnjaneyaTypography.bodyFamily,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
           letterSpacing: 0.2,
         ),
       ),
@@ -445,13 +543,12 @@ class AnjaneyaPrimaryPillButton extends StatelessWidget {
   }
 }
 
-/// Outlined secondary pill button matching locked Cancel / secondary actions.
 class AnjaneyaSecondaryPillButton extends StatelessWidget {
   const AnjaneyaSecondaryPillButton({
     super.key,
     required this.label,
     required this.onPressed,
-    this.padding = const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+    this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
   });
 
   final String label;
@@ -466,11 +563,12 @@ class AnjaneyaSecondaryPillButton extends StatelessWidget {
         foregroundColor: AnjaneyaColors.textPrimary,
         side: const BorderSide(color: AnjaneyaColors.border),
         padding: padding,
-        minimumSize: const Size(44, 44),
+        minimumSize: const Size(44, 42),
         shape: const StadiumBorder(),
         textStyle: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
+          fontFamily: AnjaneyaTypography.bodyFamily,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
           letterSpacing: 0.2,
         ),
       ),

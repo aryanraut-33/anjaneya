@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/services/app_controller.dart';
@@ -12,18 +14,41 @@ import '../staples/staples_screen.dart';
 import '../timer/rest_timer_controller.dart';
 import '../workouts/workouts_screen.dart';
 
-/// Root navigation shell implementing the locked Figma floating capsule dock:
+/// Root navigation shell with a frosted liquid-glass floating capsule dock:
 /// `Home` · `Workouts` · centered burnished-gold `LOG` Mic puck · `Meals` · `Staples`.
-///
-/// Active tabs use burnished-gold icon + label with zero background pill behind them.
 class AnjaneyaShell extends StatelessWidget {
   const AnjaneyaShell({super.key});
+
+  Route<void> _liquidRoute(Widget child) {
+    return PageRouteBuilder<void>(
+      transitionDuration: const Duration(milliseconds: 280),
+      reverseTransitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (_, _, _) => child,
+      transitionsBuilder: (_, animation, _, page) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.04),
+              end: Offset.zero,
+            ).animate(curved),
+            child: page,
+          ),
+        );
+      },
+    );
+  }
 
   void _openLogAndRest(BuildContext context) {
     final controller = AppScope.of(context);
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => AppScope(
+      _liquidRoute(
+        AppScope(
           controller: controller,
           child: LogAndRestScreen(
             onOpenNeedsReview: () => showNeedsReviewSheet(context),
@@ -36,8 +61,8 @@ class AnjaneyaShell extends StatelessWidget {
   void _openSettings(BuildContext context) {
     final controller = AppScope.of(context);
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => AppScope(
+      _liquidRoute(
+        AppScope(
           controller: controller,
           child: const SettingsScreen(),
         ),
@@ -73,12 +98,11 @@ class AnjaneyaShell extends StatelessWidget {
               const StaplesScreen(),
             ],
           ),
-          // Compact active rest timer pill when user switches tabs mid-rest
           if (timer.isRunning || timer.isAlarmRinging)
             Positioned(
               left: AnjaneyaSpace.lg,
               right: AnjaneyaSpace.lg,
-              bottom: 102,
+              bottom: 98,
               child: SafeArea(
                 top: false,
                 child: Center(
@@ -89,7 +113,6 @@ class AnjaneyaShell extends StatelessWidget {
                 ),
               ),
             ),
-          // Floating capsule bottom navigation dock
           Positioned(
             left: AnjaneyaSpace.md,
             right: AnjaneyaSpace.md,
@@ -126,34 +149,48 @@ class _ActiveTimerFloatingPill extends StatelessWidget {
         ? '$modeLabel COMPLETE · TAP TO SILENCE'
         : '$modeLabel · ${AnjaneyaFormatters.mmSs(timer.remainingSeconds)}';
 
-    return InkWell(
-      onTap: isAlarm ? () => timer.stopAlarm() : onTap,
+    return ClipRRect(
       borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: isAlarm ? AnjaneyaColors.accent : AnjaneyaColors.surfaceElevated,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: InkWell(
+          onTap: isAlarm ? () => timer.stopAlarm() : onTap,
           borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
-          border: Border.all(color: AnjaneyaColors.accent),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isAlarm ? Icons.notifications_active : Icons.timer_outlined,
-              size: 16,
-              color: isAlarm ? AnjaneyaColors.onAccent : AnjaneyaColors.accent,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              text,
-              style: AnjaneyaTypography.microLabel.copyWith(
-                color:
-                    isAlarm ? AnjaneyaColors.onAccent : AnjaneyaColors.textPrimary,
-                fontFeatures: AnjaneyaTypography.tabular,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: isAlarm
+                  ? AnjaneyaColors.accent
+                  : AnjaneyaColors.dockSurface,
+              borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
+              border: Border.all(
+                color: isAlarm
+                    ? AnjaneyaColors.accent
+                    : AnjaneyaColors.accent.withValues(alpha: 0.6),
               ),
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isAlarm ? Icons.notifications_active : Icons.timer_outlined,
+                  size: 15,
+                  color:
+                      isAlarm ? AnjaneyaColors.onAccent : AnjaneyaColors.accent,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  text,
+                  style: AnjaneyaTypography.microLabel.copyWith(
+                    color: isAlarm
+                        ? AnjaneyaColors.onAccent
+                        : AnjaneyaColors.textPrimary,
+                    fontFeatures: AnjaneyaTypography.tabular,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -173,64 +210,70 @@ class _FloatingCapsuleDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 74,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: AnjaneyaColors.dockSurface,
-        borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
-        border: Border.all(color: AnjaneyaColors.hairline, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.45),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: Container(
+          height: 70,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: AnjaneyaColors.dockSurface,
+            borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
+            border: Border.all(color: AnjaneyaColors.glassBorder, width: 0.9),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.50),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _DockTabItem(
-              icon: Icons.home_outlined,
-              activeIcon: Icons.home_rounded,
-              label: 'Home',
-              selected: activeTab == 0,
-              onTap: () => onSelectTab(0),
-            ),
+          child: Row(
+            children: [
+              Expanded(
+                child: _DockTabItem(
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home_rounded,
+                  label: 'Home',
+                  selected: activeTab == 0,
+                  onTap: () => onSelectTab(0),
+                ),
+              ),
+              Expanded(
+                child: _DockTabItem(
+                  icon: Icons.fitness_center_outlined,
+                  activeIcon: Icons.fitness_center_rounded,
+                  label: 'Workouts',
+                  selected: activeTab == 1,
+                  onTap: () => onSelectTab(1),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: _CenterLogPuck(onTap: onOpenLogAndRest),
+              ),
+              Expanded(
+                child: _DockTabItem(
+                  icon: Icons.restaurant_outlined,
+                  activeIcon: Icons.restaurant_rounded,
+                  label: 'Meals',
+                  selected: activeTab == 2,
+                  onTap: () => onSelectTab(2),
+                ),
+              ),
+              Expanded(
+                child: _DockTabItem(
+                  icon: Icons.inventory_2_outlined,
+                  activeIcon: Icons.inventory_2_rounded,
+                  label: 'Staples',
+                  selected: activeTab == 3,
+                  onTap: () => onSelectTab(3),
+                ),
+              ),
+            ],
           ),
-          Expanded(
-            child: _DockTabItem(
-              icon: Icons.fitness_center_outlined,
-              activeIcon: Icons.fitness_center_rounded,
-              label: 'Workouts',
-              selected: activeTab == 1,
-              onTap: () => onSelectTab(1),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: _CenterLogPuck(onTap: onOpenLogAndRest),
-          ),
-          Expanded(
-            child: _DockTabItem(
-              icon: Icons.restaurant_outlined,
-              activeIcon: Icons.restaurant_rounded,
-              label: 'Meals',
-              selected: activeTab == 2,
-              onTap: () => onSelectTab(2),
-            ),
-          ),
-          Expanded(
-            child: _DockTabItem(
-              icon: Icons.inventory_2_outlined,
-              activeIcon: Icons.inventory_2_rounded,
-              label: 'Staples',
-              selected: activeTab == 3,
-              onTap: () => onSelectTab(3),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -258,19 +301,20 @@ class _DockTabItem extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AnjaneyaRadius.md),
       child: SizedBox(
-        height: 56,
+        height: 54,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(selected ? activeIcon : icon, size: 22, color: color),
-            const SizedBox(height: 4),
+            Icon(selected ? activeIcon : icon, size: 20, color: color),
+            const SizedBox(height: 3),
             Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                fontFamily: AnjaneyaTypography.bodyFamily,
+                fontSize: 10,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 color: color,
               ),
             ),
@@ -295,20 +339,20 @@ class _CenterLogPuck extends StatelessWidget {
         onTap: onTap,
         customBorder: const CircleBorder(),
         child: Container(
-          width: 60,
-          height: 60,
+          width: 56,
+          height: 56,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: AnjaneyaColors.accent,
             border: Border.all(
-              color: AnjaneyaColors.background,
-              width: 2.5,
+              color: AnjaneyaColors.background.withValues(alpha: 0.75),
+              width: 2,
             ),
             boxShadow: [
               BoxShadow(
-                color: AnjaneyaColors.accent.withValues(alpha: 0.25),
-                blurRadius: 12,
-                spreadRadius: 1,
+                color: AnjaneyaColors.accent.withValues(alpha: 0.22),
+                blurRadius: 14,
+                spreadRadius: 0.5,
               ),
             ],
           ),
@@ -317,16 +361,17 @@ class _CenterLogPuck extends StatelessWidget {
             children: [
               Icon(
                 Icons.mic_rounded,
-                size: 20,
+                size: 19,
                 color: AnjaneyaColors.onAccent,
               ),
               SizedBox(height: 1),
               Text(
                 'LOG',
                 style: TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.6,
+                  fontFamily: AnjaneyaTypography.displayFamily,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
                   color: AnjaneyaColors.onAccent,
                 ),
               ),
