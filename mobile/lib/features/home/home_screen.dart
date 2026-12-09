@@ -443,10 +443,19 @@ class _QuietMetricRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: AnjaneyaTypography.bodyMuted),
-        Text(value, style: AnjaneyaTypography.metricValue),
+        const SizedBox(width: AnjaneyaSpace.xs),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(value, style: AnjaneyaTypography.metricValue),
+            ),
+          ),
+        ),
       ],
     );
   }

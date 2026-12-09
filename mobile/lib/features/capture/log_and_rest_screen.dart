@@ -231,183 +231,207 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
     return Scaffold(
       backgroundColor: AnjaneyaColors.background,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AnjaneyaSpace.lg,
-            AnjaneyaSpace.sm,
-            AnjaneyaSpace.lg,
-            AnjaneyaSpace.lg,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _CaptureHeader(
-                onClose: () => Navigator.of(context).pop(),
-                onOpenNeedsReview: widget.onOpenNeedsReview,
-              ),
-              const Spacer(flex: 2),
-              Center(
-                child: GestureDetector(
-                  onTap: isAlarm ? () => timer.stopAlarm() : null,
-                  child: _CountdownRing(
-                    progress: ringProgress,
-                    timeText: AnjaneyaFormatters.mmSs(displaySeconds),
-                    subtitle: ringSubLabel,
-                    isAlarm: isAlarm,
-                  ),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AnjaneyaSpace.lg,
+              AnjaneyaSpace.sm,
+              AnjaneyaSpace.lg,
+              AnjaneyaSpace.lg,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: math.max(
+                  0,
+                  constraints.maxHeight - AnjaneyaSpace.sm - AnjaneyaSpace.lg,
                 ),
               ),
-              const SizedBox(height: AnjaneyaSpace.md),
-              Center(
-                child: isAlarm
-                    ? ElevatedButton(
-                        onPressed: () => timer.stopAlarm(),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AnjaneyaColors.accent,
-                          foregroundColor: AnjaneyaColors.onAccent,
-                          shape: const StadiumBorder(),
-                          minimumSize: const Size(140, 44),
-                        ),
-                        child: const Text(
-                          'STOP ALARM',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      )
-                    : TextButton(
-                        onPressed: isRunning ? () => timer.cancel() : null,
-                        child: Text(
-                          'Reset',
-                          style: AnjaneyaTypography.bodyMuted.copyWith(
-                            color: isRunning
-                                ? AnjaneyaColors.textSecondary
-                                : AnjaneyaColors.textSubtle,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _CaptureHeader(
+                    onClose: () => Navigator.of(context).pop(),
+                    onOpenNeedsReview: widget.onOpenNeedsReview,
+                  ),
+                  const SizedBox(height: AnjaneyaSpace.lg),
+                  Column(
+                    children: [
+                      Center(
+                        child: GestureDetector(
+                          onTap: isAlarm ? () => timer.stopAlarm() : null,
+                          child: _CountdownRing(
+                            progress: ringProgress,
+                            timeText: AnjaneyaFormatters.mmSs(displaySeconds),
+                            subtitle: ringSubLabel,
+                            isAlarm: isAlarm,
                           ),
                         ),
                       ),
-              ),
-              const SizedBox(height: AnjaneyaSpace.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: _TimerPresetCard(
-                      label: 'SET REST',
-                      durationLabel: '75s',
-                      cuesLabel: 'Cues 60s · 70s',
-                      isActive: activeMode == RestTimerMode.set75 &&
-                          (isRunning || isAlarm),
-                      onTap: () async {
-                        await HapticFeedback.selectionClick();
-                        await timer.start(RestTimerMode.set75);
-                      },
-                    ),
+                      const SizedBox(height: AnjaneyaSpace.sm),
+                      Center(
+                        child: isAlarm
+                            ? ElevatedButton(
+                                onPressed: () => timer.stopAlarm(),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AnjaneyaColors.accent,
+                                  foregroundColor: AnjaneyaColors.onAccent,
+                                  shape: const StadiumBorder(),
+                                  minimumSize: const Size(140, 44),
+                                ),
+                                child: const Text(
+                                  'STOP ALARM',
+                                  style: TextStyle(fontWeight: FontWeight.w800),
+                                ),
+                              )
+                            : TextButton(
+                                onPressed:
+                                    isRunning ? () => timer.cancel() : null,
+                                child: Text(
+                                  'Reset',
+                                  style: AnjaneyaTypography.bodyMuted.copyWith(
+                                    color: isRunning
+                                        ? AnjaneyaColors.textSecondary
+                                        : AnjaneyaColors.textSubtle,
+                                  ),
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: AnjaneyaSpace.xs),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _TimerPresetCard(
+                              label: 'SET REST',
+                              durationLabel: '75s',
+                              cuesLabel: 'Cues 60s · 70s',
+                              isActive: activeMode == RestTimerMode.set75 &&
+                                  (isRunning || isAlarm),
+                              onTap: () {
+                                unawaited(HapticFeedback.selectionClick());
+                                unawaited(timer.start(RestTimerMode.set75));
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: AnjaneyaSpace.sm),
+                          Expanded(
+                            child: _TimerPresetCard(
+                              label: 'EXERCISE RELAX',
+                              durationLabel: '100s',
+                              cuesLabel: 'Cues 80s · 90s',
+                              isActive:
+                                  activeMode == RestTimerMode.exercise100 &&
+                                      (isRunning || isAlarm),
+                              onTap: () {
+                                unawaited(HapticFeedback.selectionClick());
+                                unawaited(
+                                  timer.start(RestTimerMode.exercise100),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: AnjaneyaSpace.sm),
-                  Expanded(
-                    child: _TimerPresetCard(
-                      label: 'EXERCISE RELAX',
-                      durationLabel: '100s',
-                      cuesLabel: 'Cues 80s · 90s',
-                      isActive: activeMode == RestTimerMode.exercise100 &&
-                          (isRunning || isAlarm),
-                      onTap: () async {
-                        await HapticFeedback.selectionClick();
-                        await timer.start(RestTimerMode.exercise100);
-                      },
-                    ),
+                  const SizedBox(height: AnjaneyaSpace.lg),
+                  Column(
+                    children: [
+                      Center(
+                        child: Listener(
+                          onPointerDown: (_) => _onMicPointerDown(controller),
+                          onPointerUp: (_) => _onMicPointerUp(controller),
+                          onPointerCancel: (_) => _onMicPointerUp(controller),
+                          child: Semantics(
+                            button: true,
+                            label: 'Hold to dictate workout set or meal',
+                            child: AnimatedScale(
+                              scale: _isHoldingMic ? 1.07 : 1.0,
+                              duration: const Duration(milliseconds: 120),
+                              child: Container(
+                                width: 118,
+                                height: 118,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: _isHoldingMic
+                                        ? AnjaneyaColors.accent
+                                        : AnjaneyaColors.accent
+                                            .withValues(alpha: 0.35),
+                                    width: _isHoldingMic ? 2.5 : 1.2,
+                                  ),
+                                  boxShadow: _isHoldingMic
+                                      ? [
+                                          BoxShadow(
+                                            color: AnjaneyaColors.accent
+                                                .withValues(alpha: 0.30),
+                                            blurRadius: 28,
+                                            spreadRadius: 4,
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                                child: Container(
+                                  width: 96,
+                                  height: 96,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: _isHoldingMic
+                                        ? AnjaneyaColors.accentPressed
+                                        : AnjaneyaColors.accent,
+                                  ),
+                                  child: _isTranscribing
+                                      ? const Center(
+                                          child: SizedBox(
+                                            width: 28,
+                                            height: 28,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.5,
+                                              color: AnjaneyaColors.onAccent,
+                                            ),
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.mic_rounded,
+                                          size: 38,
+                                          color: AnjaneyaColors.onAccent,
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AnjaneyaSpace.md),
+                      Center(
+                        child: Text(
+                          _isHoldingMic
+                              ? 'LISTENING · ${AnjaneyaFormatters.mmSs(_holdElapsedSeconds)} / 00:30'
+                              : _isTranscribing
+                                  ? 'TRANSCRIBING OFFLINE (WHISPER BASE)...'
+                                  : 'HOLD TO DICTATE SET OR MEAL',
+                          style: AnjaneyaTypography.microLabel.copyWith(
+                            color: _isHoldingMic
+                                ? AnjaneyaColors.accent
+                                : AnjaneyaColors.textMuted,
+                            fontFeatures: AnjaneyaTypography.tabular,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AnjaneyaSpace.lg),
+                  _TranscriptStrip(
+                    text: _lastTranscript ??
+                        'Hold the gold mic to dictate e.g. "Bench press set 1 60 kg 8 reps"',
+                    badge: _stripBadge,
+                    isError: _stripIsError,
+                    isPlaceholder: _lastTranscript == null,
                   ),
                 ],
               ),
-              const Spacer(flex: 2),
-              Center(
-                child: Listener(
-                  onPointerDown: (_) => _onMicPointerDown(controller),
-                  onPointerUp: (_) => _onMicPointerUp(controller),
-                  onPointerCancel: (_) => _onMicPointerUp(controller),
-                  child: Semantics(
-                    button: true,
-                    label: 'Hold to dictate workout set or meal',
-                    child: AnimatedScale(
-                      scale: _isHoldingMic ? 1.07 : 1.0,
-                      duration: const Duration(milliseconds: 120),
-                      child: Container(
-                        width: 118,
-                        height: 118,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: _isHoldingMic
-                                ? AnjaneyaColors.accent
-                                : AnjaneyaColors.accent.withValues(alpha: 0.35),
-                            width: _isHoldingMic ? 2.5 : 1.2,
-                          ),
-                          boxShadow: _isHoldingMic
-                              ? [
-                                  BoxShadow(
-                                    color: AnjaneyaColors.accent
-                                        .withValues(alpha: 0.30),
-                                    blurRadius: 28,
-                                    spreadRadius: 4,
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Container(
-                          width: 96,
-                          height: 96,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: _isHoldingMic
-                                ? AnjaneyaColors.accentPressed
-                                : AnjaneyaColors.accent,
-                          ),
-                          child: _isTranscribing
-                              ? const Center(
-                                  child: SizedBox(
-                                    width: 28,
-                                    height: 28,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.5,
-                                      color: AnjaneyaColors.onAccent,
-                                    ),
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.mic_rounded,
-                                  size: 38,
-                                  color: AnjaneyaColors.onAccent,
-                                ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AnjaneyaSpace.md),
-              Center(
-                child: Text(
-                  _isHoldingMic
-                      ? 'LISTENING · ${AnjaneyaFormatters.mmSs(_holdElapsedSeconds)} / 00:30'
-                      : _isTranscribing
-                          ? 'TRANSCRIBING OFFLINE (WHISPER BASE)...'
-                          : 'HOLD TO DICTATE SET OR MEAL',
-                  style: AnjaneyaTypography.microLabel.copyWith(
-                    color: _isHoldingMic
-                        ? AnjaneyaColors.accent
-                        : AnjaneyaColors.textMuted,
-                    fontFeatures: AnjaneyaTypography.tabular,
-                  ),
-                ),
-              ),
-              const Spacer(flex: 2),
-              _TranscriptStrip(
-                text: _lastTranscript ??
-                    'Hold the gold mic to dictate e.g. "Bench press set 1 60 kg 8 reps"',
-                badge: _stripBadge,
-                isError: _stripIsError,
-                isPlaceholder: _lastTranscript == null,
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -446,9 +470,12 @@ class _CaptureHeader extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Text(
-                    'OFFLINE · ON-DEVICE',
-                    style: AnjaneyaTypography.microLabel,
+                  const Flexible(
+                    child: Text(
+                      'OFFLINE · ON-DEVICE',
+                      style: AnjaneyaTypography.microLabel,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),

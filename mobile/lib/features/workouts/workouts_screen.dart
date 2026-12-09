@@ -64,8 +64,13 @@ class WorkoutsScreen extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Text('WORKOUTS', style: AnjaneyaTypography.displayTitle),
-                  const Spacer(),
+                  const Expanded(
+                    child: Text(
+                      'WORKOUTS',
+                      style: AnjaneyaTypography.displayTitle,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   _DateStepper(
                     date: selectedDate,
                     onPrevious: () => controller.stepSelectedDate(-1),

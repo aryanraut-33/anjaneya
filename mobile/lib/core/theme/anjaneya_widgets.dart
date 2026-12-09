@@ -23,14 +23,17 @@ class AnjaneyaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: backgroundColor,
+    return Material(
+      color: backgroundColor,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: borderColor, width: 1),
+        side: BorderSide(color: borderColor, width: 1),
       ),
-      child: child,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: padding,
+        child: child,
+      ),
     );
   }
 }
@@ -340,12 +343,22 @@ class MacroProgressBar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(label, style: AnjaneyaTypography.microLabel),
-            Text(
-              '${_fmtGram(currentGrams)}g  /  ${targetGrams.round()}g',
-              style: AnjaneyaTypography.metricValue.copyWith(fontSize: 13),
+            const SizedBox(width: AnjaneyaSpace.xs),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    '${_fmtGram(currentGrams)}g  /  ${targetGrams.round()}g',
+                    style:
+                        AnjaneyaTypography.metricValue.copyWith(fontSize: 13),
+                  ),
+                ),
+              ),
             ),
           ],
         ),

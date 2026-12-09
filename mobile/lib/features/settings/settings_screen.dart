@@ -111,9 +111,12 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Text(
-                  'OFFLINE SETUP',
-                  style: AnjaneyaTypography.displayTitle,
+                const Expanded(
+                  child: Text(
+                    'OFFLINE SETUP',
+                    style: AnjaneyaTypography.displayTitle,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
@@ -250,22 +253,24 @@ class SettingsScreen extends StatelessWidget {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Text(
-                        controller.isSttReady
-                            ? 'Loaded in worker isolate'
-                            : controller.isSttLoading
-                                ? 'Loading Whisper...'
-                                : controller.hasSttModelDir
-                                    ? 'On disk · ready to load'
-                                    : 'Model directory missing',
-                        style: AnjaneyaTypography.bodyMuted.copyWith(
-                          fontSize: 12,
-                          color: controller.hasSttModelDir
-                              ? AnjaneyaColors.accent
-                              : AnjaneyaColors.danger,
+                      Expanded(
+                        child: Text(
+                          controller.isSttReady
+                              ? 'Loaded in worker isolate'
+                              : controller.isSttLoading
+                                  ? 'Loading Whisper...'
+                                  : controller.hasSttModelDir
+                                      ? 'On disk · ready to load'
+                                      : 'Model directory missing',
+                          style: AnjaneyaTypography.bodyMuted.copyWith(
+                            fontSize: 12,
+                            color: controller.hasSttModelDir
+                                ? AnjaneyaColors.accent
+                                : AnjaneyaColors.danger,
+                          ),
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: AnjaneyaSpace.xs),
                       TextButton(
                         onPressed: controller.isSttLoading
                             ? null

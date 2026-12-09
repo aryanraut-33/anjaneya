@@ -226,15 +226,18 @@ class _MealSlotSection extends StatelessWidget {
             ),
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                title,
-                style: AnjaneyaTypography.sectionTitle.copyWith(
-                  letterSpacing: 0.9,
-                  fontSize: 19,
+              Expanded(
+                child: Text(
+                  title,
+                  style: AnjaneyaTypography.sectionTitle.copyWith(
+                    letterSpacing: 0.9,
+                    fontSize: 19,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(width: AnjaneyaSpace.xs),
               Text(
                 '${AnjaneyaFormatters.wholeWithCommas(slotTotals.kcal)} kcal  ·  '
                 '${AnjaneyaFormatters.compactNumber(slotTotals.proteinG)}g P',
