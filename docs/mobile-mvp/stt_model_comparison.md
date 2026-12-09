@@ -47,8 +47,10 @@
 
 ---
 
-## 4. Recommended Choice for `M3A`
+## 4. Locked Decision for `M3A`
 
-1. **Use `sherpa_onnx` as the single Flutter runtime** (`SherpaOnnxSttService`), because it runs **both Moonshine and Whisper** natively on Android `arm64-v8a` in a worker `Isolate` with one codebase.
-2. **Primary Candidate — `Moonshine Base (int8 / ONNX)`**: Because `Gemma 4 E2B` already passed **`20 / 20`** on noisy phonetic spellings (`"turdal"`, `"dumbell"`, `"barbel"`, `"panir burji"`), Anjaneya does **not** need heavy `Whisper Small` spelling perfection — it benefits far more from **sub-second STT turnaround** and **low RAM/thermal overhead** between gym sets.
-3. **Fallback Candidate — `Whisper Base` / `Whisper Small (q5_0 / int8)`**: Only switch if `M3A`’s spoken 20-phrase Airplane Mode bake-off shows Moonshine Base dropping words that even `Gemma 4 E2B` cannot recover (`< 19 / 20`).
+> **Locked Choice (`2026-12-09`)**: **`sherpa_onnx` + Moonshine Base (`int8` ONNX)** as primary, with **Whisper (`int8` ONNX)** as fallback.
+
+1. **Runtime (`sherpa_onnx`)**: Single Flutter runtime (`SherpaOnnxSttService`) running natively on Android `arm64-v8a` in a worker `Isolate`, supporting both Moonshine and Whisper behind one interface.
+2. **Primary Model — `Moonshine Base (int8 / ONNX)`**: Because `Gemma 4 E2B` already passed **`20 / 20`** on noisy phonetic spellings (`"turdal"`, `"dumbell"`, `"barbel"`, `"panir burji"`), Anjaneya prioritizes **sub-second STT turnaround** and **low RAM/thermal overhead** between gym sets without `30s` zero-padding.
+3. **Fallback Model — `Whisper (Base / Small int8 ONNX)`**: Kept ready as a drop-in fallback via `sherpa_onnx` only if `M3A`’s spoken 20-phrase Airplane Mode verification drops below `19 / 20` end-to-end accuracy.
