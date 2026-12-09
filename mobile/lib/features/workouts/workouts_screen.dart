@@ -169,13 +169,14 @@ class WorkoutsScreen extends StatelessWidget {
                       style: AnjaneyaTypography.bodyMuted,
                     ),
                     const SizedBox(height: AnjaneyaSpace.md),
-                    Row(
+                    Wrap(
+                      spacing: AnjaneyaSpace.sm,
+                      runSpacing: AnjaneyaSpace.sm,
                       children: [
                         AnjaneyaPrimaryPillButton(
                           label: '+ Add Exercise',
                           onPressed: () => showAddWorkoutSetSheet(context),
                         ),
-                        const SizedBox(width: AnjaneyaSpace.sm),
                         AnjaneyaSecondaryPillButton(
                           label: 'Dictate',
                           onPressed: onOpenLogAndRest,

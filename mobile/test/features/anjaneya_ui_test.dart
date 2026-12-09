@@ -78,19 +78,43 @@ Future<void> _unmountAndDispose(
 
 void main() {
   testWidgets(
+    'Splash screen transitions smoothly into AnjaneyaShell',
+    (tester) async {
+      _setPhoneViewport(tester);
+      final controller = _createTestController();
+
+      await tester.pumpWidget(
+        AnjaneyaApp(controller: controller, showSplash: true),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // Splash is visible before duration finishes
+      expect(find.byKey(const ValueKey('splash')), findsOneWidget);
+
+      // Advance past splash duration + fade transition
+      await tester.pump(const Duration(milliseconds: 1700));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ANJANEYA'), findsOneWidget);
+
+      await _unmountAndDispose(tester, controller);
+    },
+  );
+
+  testWidgets(
     'Shell navigates all 4 tabs, opens Log & Rest, and starts 75s/100s timers',
     (tester) async {
       _setPhoneViewport(tester);
       final controller = _createTestController();
 
-      await tester.pumpWidget(AnjaneyaApp(controller: controller));
+      await tester.pumpWidget(
+        AnjaneyaApp(controller: controller, showSplash: false),
+      );
       await tester.pumpAndSettle();
 
-      // Home screen renders
       expect(find.text('ANJANEYA'), findsOneWidget);
       expect(find.text('7-DAY RHYTHM'), findsOneWidget);
 
-      // Navigate via floating capsule dock
       await tester.tap(find.text('Workouts'));
       await tester.pumpAndSettle();
       expect(find.text('WORKOUTS'), findsOneWidget);
@@ -103,25 +127,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('PERSONAL STAPLES'), findsOneWidget);
 
-      // Tap center gold LOG mic puck -> opens Log & Rest screen
       await tester.tap(find.text('LOG'));
       await tester.pumpAndSettle();
       expect(find.text('LOG & REST'), findsOneWidget);
       expect(find.text('HOLD TO DICTATE SET OR MEAL'), findsOneWidget);
 
-      // Start 75s Set Rest timer
       await tester.tap(find.text('75s'));
       await tester.pump(const Duration(milliseconds: 50));
       expect(controller.restTimer.activeMode, RestTimerMode.set75);
       expect(controller.restTimer.isRunning, isTrue);
 
-      // Switch to 100s Exercise Relax timer
       await tester.tap(find.text('100s'));
       await tester.pump(const Duration(milliseconds: 50));
       expect(controller.restTimer.activeMode, RestTimerMode.exercise100);
       expect(controller.restTimer.isRunning, isTrue);
 
-      // Close Log & Rest -> floating active timer pill appears on shell
       await tester.tap(find.byTooltip('Close Log and Rest'));
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump(const Duration(milliseconds: 250));
@@ -135,69 +155,77 @@ void main() {
   );
 
   testWidgets(
-    'Workouts and Meals render persisted data and support FR-12 inline editing',
+    'Manual Add Exercise/Set and Manual Add Meal persist and support editing',
     (tester) async {
       _setPhoneViewport(tester);
       final date = DateTime(2026, 12, 6);
-      final dateKey = formatLoggedDate(date);
       final controller = _createTestController(date: date);
 
-      await controller.db.insertManualWorkoutSet(
-        loggedDate: dateKey,
-        exerciseName: 'Incline Dumbbell Press',
-        setNumber: 1,
-        weightKg: 12.5,
-        reps: 10,
+      await tester.pumpWidget(
+        AnjaneyaApp(controller: controller, showSplash: false),
       );
-      await controller.db.insertManualDietEntry(
-        loggedDate: dateKey,
-        mealSlot: 'breakfast',
-        itemName: 'My Protein Shake',
-        quantityLabel: '1 serving',
-        kcal: 759,
-        proteinG: 55.3,
-        carbsG: 60.2,
-        fatG: 34.4,
-      );
-
-      await tester.pumpWidget(AnjaneyaApp(controller: controller));
       await tester.pumpAndSettle();
 
-      // Switch to Workouts tab
+      // Add a workout set manually
       await tester.tap(find.text('Workouts'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('+ Add Exercise'));
+      await tester.pumpAndSettle();
+      expect(find.text('ADD SET'), findsOneWidget);
+
+      await tester.enterText(
+        find.byType(TextField).at(0),
+        'Incline Dumbbell Press',
+      );
+      await tester.enterText(find.byType(TextField).at(1), '12.5');
+      await tester.enterText(find.byType(TextField).at(2), '10');
+      await tester.tap(find.text('Add Set').last);
+      await tester.pumpAndSettle();
+
       expect(find.text('Incline Dumbbell Press'), findsOneWidget);
       expect(find.textContaining('12.5 kg'), findsOneWidget);
 
-      // Open Edit Set bottom sheet and update reps to 12
+      // Edit the set inline (FR-12)
       await tester.tap(find.textContaining('Set 1'));
       await tester.pumpAndSettle();
       expect(find.text('EDIT SET'), findsOneWidget);
-
-      final repsField = find.byType(TextField).at(2);
-      await tester.enterText(repsField, '12');
+      await tester.enterText(find.byType(TextField).at(2), '12');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-
       expect(find.textContaining('12 reps'), findsOneWidget);
 
-      // Switch to Meals tab and verify deterministic macro totals
+      // Add a meal manually
       await tester.tap(find.text('Meals'));
       await tester.pumpAndSettle();
-      expect(find.text('759 kcal'), findsOneWidget);
-      expect(find.textContaining('My Protein Shake'), findsOneWidget);
+      await tester.tap(find.text('+ Add Meal'));
+      await tester.pumpAndSettle();
+      expect(find.text('ADD MEAL'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).at(0), 'Paneer Bhurji');
+      await tester.enterText(find.byType(TextField).at(2), '320');
+      await tester.enterText(find.byType(TextField).at(3), '24');
+      await tester.enterText(find.byType(TextField).at(4), '8');
+      await tester.enterText(find.byType(TextField).at(5), '20');
+      await tester.ensureVisible(find.text('Add Meal'));
+      await tester.tap(find.text('Add Meal'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('320 kcal'), findsOneWidget);
+      expect(find.textContaining('Paneer Bhurji'), findsOneWidget);
 
       await _unmountAndDispose(tester, controller);
     },
   );
 
   testWidgets(
-    'Personal Staples CRUD (FR-11) and Offline Settings toggles persist',
+    'Personal Staples CRUD (FR-11) and subtle Settings toggles persist',
     (tester) async {
       _setPhoneViewport(tester);
       final controller = _createTestController();
 
-      await tester.pumpWidget(AnjaneyaApp(controller: controller));
+      await tester.pumpWidget(
+        AnjaneyaApp(controller: controller, showSplash: false),
+      );
       await tester.pumpAndSettle();
 
       // Add a Personal Staple
@@ -224,13 +252,13 @@ void main() {
       expect(find.text('home chapati'), findsOneWidget);
       expect(find.textContaining('110 kcal'), findsOneWidget);
 
-      // Open Settings from Home gear button and toggle Queue Mode
+      // Open subtle Settings from Home gear button and toggle Queue Mode
       await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Settings and offline models'));
       await tester.pumpAndSettle();
 
-      expect(find.text('OFFLINE SETUP'), findsOneWidget);
+      expect(find.text('SETTINGS'), findsOneWidget);
       expect(controller.queue.mode, QueueMode.autoProcess);
       await tester.tap(find.text('Auto-Process After Dictation'));
       await tester.pumpAndSettle();

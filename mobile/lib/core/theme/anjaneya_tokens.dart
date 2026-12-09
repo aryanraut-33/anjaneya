@@ -7,7 +7,6 @@ abstract final class _Primitives {
   static const Color obsidian950 = Color(0xFF070709);
   static const Color obsidian900 = Color(0xFF0E0F13);
   static const Color obsidian850 = Color(0xFF121318);
-  static const Color obsidian800 = Color(0xFF191B22);
   static const Color obsidian700 = Color(0xFF23252E);
 
   static const Color chalkWhite = Color(0xFFF4F3EE);
