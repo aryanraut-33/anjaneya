@@ -1,28 +1,56 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
-import 'features/benchmark/benchmark_screen.dart';
+import 'core/services/app_controller.dart';
+import 'core/theme/anjaneya_tokens.dart';
+import 'features/shell/anjaneya_shell.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const AnjaneyaApp());
 }
 
-class AnjaneyaApp extends StatelessWidget {
-  const AnjaneyaApp({super.key});
+class AnjaneyaApp extends StatefulWidget {
+  const AnjaneyaApp({super.key, this.controller});
+
+  /// Optional injected [AppController] for deterministic widget tests.
+  final AppController? controller;
+
+  @override
+  State<AnjaneyaApp> createState() => _AnjaneyaAppState();
+}
+
+class _AnjaneyaAppState extends State<AnjaneyaApp> {
+  late final AppController _controller;
+  late final bool _ownsController;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? AppController();
+    unawaited(_controller.initialize());
+  }
+
+  @override
+  void dispose() {
+    if (_ownsController) {
+      _controller.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Anjaneya Companion',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(useMaterial3: true).copyWith(
-        scaffoldBackgroundColor: const Color(0xFF0B0B0C),
-        colorScheme: const ColorScheme.dark(
-          surface: Color(0xFF141416),
-          primary: Color(0xFFF5F4F0),
-          secondary: Color(0xFFD4AF7A),
-        ),
+    return AppScope(
+      controller: _controller,
+      child: MaterialApp(
+        title: 'Anjaneya',
+        debugShowCheckedModeBanner: false,
+        theme: AnjaneyaTheme.dark(),
+        home: const AnjaneyaShell(),
       ),
-      home: const BenchmarkScreen(),
     );
   }
 }
