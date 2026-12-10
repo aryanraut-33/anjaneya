@@ -34,7 +34,7 @@ void main() {
     });
   });
 
-  testWidgets('MuscleSculptFloatingButton opens blurred 65% modal and flips FRONT/BACK',
+  testWidgets('MuscleSculptFloatingButton opens clean blurred 65% modal',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -43,7 +43,7 @@ void main() {
             children: [
               Positioned(
                 right: 20,
-                bottom: 108,
+                bottom: 20,
                 child: MuscleSculptFloatingButton(
                   sets: [_set('Incline Dumbbell Press')],
                 ),
@@ -60,12 +60,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('MUSCLE FOCUS'), findsOneWidget);
-    expect(find.text('FRONT'), findsOneWidget);
-    expect(find.textContaining('CHEST'), findsOneWidget);
-
-    await tester.tap(find.text('FRONT'));
-    await tester.pumpAndSettle();
-    expect(find.text('BACK'), findsOneWidget);
+    expect(find.text('FRONT'), findsNothing);
+    expect(find.text('BACK'), findsNothing);
+    expect(find.text('CHEST'), findsNothing);
 
     await tester.tap(find.byTooltip('Close Muscle Focus'));
     await tester.pumpAndSettle();

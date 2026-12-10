@@ -236,8 +236,9 @@ class MuscleSculptFloatingButton extends StatelessWidget {
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
             child: Container(
-              width: 72,
-              height: 72,
+              width: 86,
+              height: 86,
+              padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: AnjaneyaColors.dockSurface,
@@ -315,28 +316,10 @@ class _MuscleSculptModalOverlay extends StatefulWidget {
 }
 
 class _MuscleSculptModalOverlayState extends State<_MuscleSculptModalOverlay> {
-  final GlobalKey<_ThreeJsSculptCanvasState> _canvasKey =
-      GlobalKey<_ThreeJsSculptCanvasState>();
-  bool _showingBack = false;
-
-  void _toggleFrontBack() {
-    setState(() => _showingBack = !_showingBack);
-    _canvasKey.currentState?.setView(_showingBack ? 'back' : 'front');
-  }
-
   @override
   Widget build(BuildContext context) {
     final screenH = MediaQuery.sizeOf(context).height;
     final figureHeight = (screenH * 0.65).clamp(320.0, 620.0);
-
-    final activations = MuscleVolumeMapper.fromSets(widget.sets);
-    final activeLabels = activations.entries
-        .where((e) => e.key != MuscleGroup.neutral && e.value >= 0.45)
-        .toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final summaryLine = activeLabels.isEmpty
-        ? 'DRAG TO ROTATE · 3D ANATOMY'
-        : activeLabels.take(4).map((e) => e.key.displayName).join(' · ');
 
     return Material(
       type: MaterialType.transparency,
@@ -370,32 +353,6 @@ class _MuscleSculptModalOverlayState extends State<_MuscleSculptModalOverlay> {
                           style: AnjaneyaTypography.displayTitle,
                         ),
                       ),
-                      InkWell(
-                        onTap: _toggleFrontBack,
-                        borderRadius:
-                            BorderRadius.circular(AnjaneyaRadius.pill),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AnjaneyaColors.surfaceElevated
-                                .withValues(alpha: 0.85),
-                            borderRadius:
-                                BorderRadius.circular(AnjaneyaRadius.pill),
-                            border:
-                                Border.all(color: AnjaneyaColors.glassBorder),
-                          ),
-                          child: Text(
-                            _showingBack ? 'BACK' : 'FRONT',
-                            style: AnjaneyaTypography.microLabel.copyWith(
-                              color: AnjaneyaColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AnjaneyaSpace.xs),
                       IconButton(
                         tooltip: 'Close Muscle Focus',
                         onPressed: () => Navigator.of(context).pop(),
@@ -412,32 +369,11 @@ class _MuscleSculptModalOverlayState extends State<_MuscleSculptModalOverlay> {
                   height: figureHeight,
                   width: double.infinity,
                   child: _ThreeJsSculptCanvas(
-                    key: _canvasKey,
                     sets: widget.sets,
                     previewMode: false,
                   ),
                 ),
                 const Spacer(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AnjaneyaSpace.lg,
-                    AnjaneyaSpace.xs,
-                    AnjaneyaSpace.lg,
-                    AnjaneyaSpace.xl,
-                  ),
-                  child: Text(
-                    summaryLine,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AnjaneyaTypography.microLabel.copyWith(
-                      fontSize: 11,
-                      color: activeLabels.isEmpty
-                          ? AnjaneyaColors.textMuted
-                          : AnjaneyaColors.accent,
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -449,7 +385,6 @@ class _MuscleSculptModalOverlayState extends State<_MuscleSculptModalOverlay> {
 
 class _ThreeJsSculptCanvas extends StatefulWidget {
   const _ThreeJsSculptCanvas({
-    super.key,
     required this.sets,
     required this.previewMode,
   });
