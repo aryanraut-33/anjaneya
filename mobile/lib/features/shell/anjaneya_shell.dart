@@ -75,46 +75,52 @@ class AnjaneyaShell extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AnjaneyaColors.background,
-      body: Stack(
+      body: Column(
         children: [
-          IndexedStack(
-            index: activeTab,
-            children: [
-              HomeScreen(
-                onOpenSettings: () => _openSettings(context),
-                onOpenLogAndRest: () => _openLogAndRest(context),
-                onOpenWorkouts: () => controller.setActiveTab(1),
-              ),
-              WorkoutsScreen(
-                onOpenLogAndRest: () => _openLogAndRest(context),
-              ),
-              MealsScreen(
-                onOpenLogAndRest: () => _openLogAndRest(context),
-              ),
-              const StaplesScreen(),
-            ],
-          ),
-          if (timer.isRunning || timer.isAlarmRinging)
-            Positioned(
-              left: AnjaneyaSpace.lg,
-              right: AnjaneyaSpace.lg,
-              bottom: 98,
-              child: SafeArea(
-                top: false,
-                child: Center(
-                  child: _ActiveTimerFloatingPill(
-                    timer: timer,
-                    onTap: () => _openLogAndRest(context),
-                  ),
+          Expanded(
+            child: Stack(
+              children: [
+                IndexedStack(
+                  index: activeTab,
+                  children: [
+                    HomeScreen(
+                      onOpenSettings: () => _openSettings(context),
+                      onOpenLogAndRest: () => _openLogAndRest(context),
+                      onOpenWorkouts: () => controller.setActiveTab(1),
+                    ),
+                    WorkoutsScreen(
+                      onOpenLogAndRest: () => _openLogAndRest(context),
+                    ),
+                    MealsScreen(
+                      onOpenLogAndRest: () => _openLogAndRest(context),
+                    ),
+                    const StaplesScreen(),
+                  ],
                 ),
-              ),
+                if (timer.isRunning || timer.isAlarmRinging)
+                  Positioned(
+                    left: AnjaneyaSpace.lg,
+                    right: AnjaneyaSpace.lg,
+                    bottom: 12,
+                    child: Center(
+                      child: _ActiveTimerFloatingPill(
+                        timer: timer,
+                        onTap: () => _openLogAndRest(context),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          Positioned(
-            left: AnjaneyaSpace.md,
-            right: AnjaneyaSpace.md,
-            bottom: AnjaneyaSpace.md,
-            child: SafeArea(
-              top: false,
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AnjaneyaSpace.md,
+                AnjaneyaSpace.xs,
+                AnjaneyaSpace.md,
+                AnjaneyaSpace.md,
+              ),
               child: _FloatingCapsuleDock(
                 activeTab: activeTab,
                 onSelectTab: controller.setActiveTab,
