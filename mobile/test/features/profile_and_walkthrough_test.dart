@@ -219,8 +219,17 @@ void main() {
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
 
-        // Step 2: Training Focus
+        // Step 2: Training Focus + editable Daily Targets
         expect(find.text('TRAINING FOCUS'), findsOneWidget);
+        expect(find.text('DAILY NUTRITION TARGETS'), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const Key('profile_target_kcal_field')),
+          '2550',
+        );
+        await tester.enterText(
+          find.byKey(const Key('profile_target_protein_field')),
+          '165',
+        );
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
 
@@ -245,6 +254,9 @@ void main() {
         expect(find.text('Add Your API Keys'), findsNothing);
         expect(controller.hasCompletedWalkthrough, isTrue);
 
+        // Sync button removed from Home top nav bar
+        expect(find.byTooltip('Process offline queue'), findsNothing);
+
         // Open Profile screen from Home avatar button
         await tester.tap(find.byKey(const Key('home_profile_button')));
         await tester.pumpAndSettle();
@@ -253,6 +265,22 @@ void main() {
         expect(find.text('Aryan'), findsOneWidget);
         expect(find.text('ACTIVITY HEATMAP'), findsOneWidget);
         expect(find.text('WEIGHT PROGRESSION'), findsOneWidget);
+
+        // Scroll down to verify Daily Targets and two-line Experience details
+        await tester.scrollUntilVisible(
+          find.text('ATHLETE DETAILS'),
+          200,
+          scrollable: find.descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          ).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('DAILY TARGETS'), findsOneWidget);
+        expect(find.text('2,550'), findsOneWidget);
+        expect(find.text('165'), findsOneWidget);
+        expect(find.text('Intermediate'), findsOneWidget);
+        expect(find.text('Moderate (3–4x/wk)'), findsOneWidget);
 
         await _unmountAndDispose(tester, controller);
       },
