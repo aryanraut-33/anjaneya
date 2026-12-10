@@ -316,8 +316,17 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
 
     return Scaffold(
       backgroundColor: AnjaneyaColors.background,
-      body: SafeArea(
-        child: LayoutBuilder(
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragEnd: (details) {
+          if (_isHoldingMic) return;
+          final vx = details.primaryVelocity ?? 0;
+          if (vx < -280) {
+            Navigator.of(context).pop('home');
+          }
+        },
+        child: SafeArea(
+          child: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
               AnjaneyaSpace.lg,
@@ -467,6 +476,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
               ),
             ),
           ),
+        ),
         ),
       ),
     );

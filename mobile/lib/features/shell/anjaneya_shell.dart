@@ -141,8 +141,8 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
     );
   }
 
-  Route<void> _liquidRoute(Widget child) {
-    return PageRouteBuilder<void>(
+  Route<T> _liquidRoute<T>(Widget child) {
+    return PageRouteBuilder<T>(
       transitionDuration: const Duration(milliseconds: 280),
       reverseTransitionDuration: const Duration(milliseconds: 220),
       pageBuilder: (_, _, _) => child,
@@ -168,7 +168,7 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
 
   Future<void> _openLogAndRest(BuildContext context) async {
     final controller = AppScope.of(context);
-    await Navigator.of(context).push(
+    final result = await Navigator.of(context).push<String?>(
       _liquidRoute(
         AppScope(
           controller: controller,
@@ -176,6 +176,9 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
         ),
       ),
     );
+    if (result == 'home' && mounted) {
+      _selectTab(controller, 0);
+    }
   }
 
   void _openSettings(BuildContext context) {
