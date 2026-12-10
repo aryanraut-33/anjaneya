@@ -225,5 +225,72 @@ void main() {
     expect(find.text('480 kg'), findsOneWidget);
     expect(find.text('12D STREAK'), findsOneWidget);
     expect(find.text('Share Card'), findsOneWidget);
+    // Chest/shoulders/triceps? Wait: Bench press hits triceps lightly, so let's verify
+    // front+back is shown when triceps/back is targeted, and front-only for quads-only/biceps.
+  });
+
+  testWidgets('Share Card shows Front-only for biceps/core and Front+Back when back muscles are targeted', (tester) async {
+    tester.view.physicalSize = const Size(390, 884);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    // 1. Front-only exercise (Bicep Curl)
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AnjaneyaTheme.dark(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showAnjaneyaShareSheet(
+                context,
+                date: DateTime(2026, 12, 10),
+                daySets: [
+                  _set(id: 1, date: '2026-12-10', exercise: 'Bicep Curl', weightKg: 15, reps: 12),
+                ],
+                prsHit: 0,
+                currentStreak: 3,
+              ),
+              child: const Text('Front Only'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Front Only'));
+    await tester.pumpAndSettle();
+    expect(find.text('BACK'), findsNothing);
+
+    // Close and open back-targeted session (Lat Pulldown)
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AnjaneyaTheme.dark(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showAnjaneyaShareSheet(
+                context,
+                date: DateTime(2026, 12, 10),
+                daySets: [
+                  _set(id: 2, date: '2026-12-10', exercise: 'Lat Pulldown', weightKg: 50, reps: 10),
+                ],
+                prsHit: 0,
+                currentStreak: 3,
+              ),
+              child: const Text('With Back'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('With Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('FRONT'), findsOneWidget);
+    expect(find.text('BACK'), findsOneWidget);
   });
 }

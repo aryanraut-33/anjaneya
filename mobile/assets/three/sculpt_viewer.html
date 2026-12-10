@@ -151,17 +151,25 @@
           return Math.min(1, Math.max(0, w));
         }
 
-        // Base matte obsidian clay, bright burnished gold (today), warm amber (24-48h recovery)
+        // Base obsidian clay, vivid gold (current), electric cyan (previous 24-48h), dark emerald (ready in recovery mode)
         const baseR = 0.13, baseG = 0.138, baseB = 0.17;
-        const goldR = 0.86, goldG = 0.67, goldB = 0.36;
-        const amberR = 0.72, amberG = 0.36, amberB = 0.16;
+        const readyR = 0.10, readyG = 0.34, readyB = 0.25;
+        const goldR = 0.95, goldG = 0.74, goldB = 0.24;
+        const cyanR = 0.14, cyanG = 0.72, cyanB = 0.96;
         let pendingRecovery = {};
+        let recoveryMode = false;
 
-        function applyActivations(act, rec) {
+        function applyActivations(act, rec, isRecMode) {
           pendingActivations = act || {};
           if (rec !== undefined) {
             pendingRecovery = rec || {};
           }
+          if (isRecMode !== undefined) {
+            recoveryMode = !!isRecMode;
+          }
+          const restR = recoveryMode ? readyR : baseR;
+          const restG = recoveryMode ? readyG : baseG;
+          const restB = recoveryMode ? readyB : baseB;
           for (const mesh of bodyMeshes) {
             const pos = mesh.geometry.attributes.position;
             let col = mesh.geometry.attributes.color;
@@ -175,22 +183,24 @@
               const z = pos.getZ(i);
               const wToday = computeMuscleWeight(x, y, z, pendingActivations);
               const wRec = computeMuscleWeight(x, y, z, pendingRecovery);
-              if (wToday >= wRec) {
-                const t = Math.pow(wToday, 0.85);
+              if (wToday >= wRec && wToday > 0.04) {
+                const t = Math.pow(wToday, 0.78);
                 col.setXYZ(
                   i,
-                  baseR + (goldR - baseR) * t,
-                  baseG + (goldG - baseG) * t,
-                  baseB + (goldB - baseB) * t
+                  restR + (goldR - restR) * t,
+                  restG + (goldG - restG) * t,
+                  restB + (goldB - restB) * t
+                );
+              } else if (wRec > 0.04) {
+                const t = Math.pow(wRec, 0.78);
+                col.setXYZ(
+                  i,
+                  restR + (cyanR - restR) * t,
+                  restG + (cyanG - restG) * t,
+                  restB + (cyanB - restB) * t
                 );
               } else {
-                const t = Math.pow(wRec, 0.85);
-                col.setXYZ(
-                  i,
-                  baseR + (amberR - baseR) * t,
-                  baseG + (amberG - baseG) * t,
-                  baseB + (amberB - baseB) * t
-                );
+                col.setXYZ(i, restR, restG, restB);
               }
             }
             col.needsUpdate = true;
@@ -245,125 +255,125 @@
           geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
         }
 
-          window.loadModelBase64 = function (b64) {
-            const loader = new THREE.GLTFLoader();
-            const buffer = decodeBase64ToArrayBuffer(b64);
-            loader.parse(buffer, '', function (gltf) {
-              bodyMeshes = [];
-              gltf.scene.traverse(function (child) {
-                if (!child.isMesh) return;
-                child.geometry.computeVertexNormals();
-                const isTrunks =
-                  (child.name && child.name.toLowerCase().includes('trunks')) ||
-                  (child.parent && child.parent.name && child.parent.name.toLowerCase().includes('trunks'));
-                if (isTrunks) {
-                  applyCylindricalUVs(child.geometry);
-                  child.material = new THREE.MeshStandardMaterial({
-                    color: 0x1e2027,
-                    roughness: 0.88,
-                    metalness: 0.08,
-                    bumpMap: fabricBump,
-                    bumpScale: 0.008,
-                    side: THREE.DoubleSide
-                  });
-                } else {
-                  child.material = new THREE.MeshStandardMaterial({
-                    vertexColors: true,
-                    roughness: 0.48,
-                    metalness: 0.32
-                  });
-                  bodyMeshes.push(child);
-                }
-              });
-              pivot.add(gltf.scene);
-              applyActivations(pendingActivations);
+        window.loadModelBase64 = function (b64) {
+          const loader = new THREE.GLTFLoader();
+          const buffer = decodeBase64ToArrayBuffer(b64);
+          loader.parse(buffer, '', function (gltf) {
+            bodyMeshes = [];
+            gltf.scene.traverse(function (child) {
+              if (!child.isMesh) return;
+              child.geometry.computeVertexNormals();
+              const isTrunks =
+                (child.name && child.name.toLowerCase().includes('trunks')) ||
+                (child.parent && child.parent.name && child.parent.name.toLowerCase().includes('trunks'));
+              if (isTrunks) {
+                applyCylindricalUVs(child.geometry);
+                child.material = new THREE.MeshStandardMaterial({
+                  color: 0x1e2027,
+                  roughness: 0.88,
+                  metalness: 0.08,
+                  bumpMap: fabricBump,
+                  bumpScale: 0.008,
+                  side: THREE.DoubleSide
+                });
+              } else {
+                child.material = new THREE.MeshStandardMaterial({
+                  vertexColors: true,
+                  roughness: 0.48,
+                  metalness: 0.32
+                });
+                bodyMeshes.push(child);
+              }
             });
-          };
+            pivot.add(gltf.scene);
+            applyActivations(pendingActivations);
+          });
+        };
 
     window.setMuscleActivations = function (jsonStr) {
       try {
-        applyActivations(typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr, {});
+        applyActivations(typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr, {}, false);
       } catch (_) { }
     };
 
-    window.setMuscleRecovery = function (todayJsonStr, recoveryJsonStr) {
+    window.setMuscleRecovery = function (todayJsonStr, recoveryJsonStr, isRecMode) {
       try {
         const todayObj = typeof todayJsonStr === 'string' ? JSON.parse(todayJsonStr) : todayJsonStr;
         const recObj = typeof recoveryJsonStr === 'string' ? JSON.parse(recoveryJsonStr) : recoveryJsonStr;
-        applyActivations(todayObj, recObj);
+        applyActivations(todayObj, recObj, isRecMode);
       } catch (_) { }
     };
 
-    // Interactive 360-degree drag orbit + smooth inertia
-    let yaw = 0.28;
-    let targetYaw = 0.28;
-    let pitch = 0.06;
-    let targetPitch = 0.06;
-    let dragging = false;
-    let lastX = 0;
-    let lastY = 0;
-    let velocityX = 0;
-    let previewMode = false;
+        // Interactive 360-degree drag orbit + smooth inertia
+        let yaw = 0.28;
+        let targetYaw = 0.28;
+        let pitch = 0.06;
+        let targetPitch = 0.06;
+        let dragging = false;
+        let lastX = 0;
+        let lastY = 0;
+        let velocityX = 0;
+        let previewMode = false;
 
-    window.setPreviewMode = function (enabled) {
-      previewMode = !!enabled;
-      camera.position.set(0, 0.04, previewMode ? 3.85 : 3.45);
-    };
+        window.setPreviewMode = function (enabled) {
+          previewMode = !!enabled;
+          camera.position.set(0, 0.04, previewMode ? 3.85 : 3.45);
+        };
 
-    window.setView = function (side) {
-      velocityX = 0;
-      targetPitch = 0.06;
-      targetYaw = side === 'back' ? Math.PI + 0.28 : 0.28;
-    };
+        window.setView = function (side) {
+          velocityX = 0;
+          targetPitch = 0.06;
+          targetYaw = side === 'back' ? Math.PI + 0.28 : 0.28;
+        };
 
-    const dom = renderer.domElement;
-    dom.addEventListener('pointerdown', function (e) {
-      dragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      velocityX = 0;
-      if (dom.setPointerCapture) dom.setPointerCapture(e.pointerId);
-    });
-    dom.addEventListener('pointermove', function (e) {
-      if (!dragging) return;
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      velocityX = dx * 0.012;
-      targetYaw += velocityX;
-      targetPitch = Math.max(-0.42, Math.min(0.42, targetPitch + dy * 0.006));
-    });
-    function endDrag() {
-      dragging = false;
-    }
-    dom.addEventListener('pointerup', endDrag);
-    dom.addEventListener('pointercancel', endDrag);
+        const dom = renderer.domElement;
+        dom.addEventListener('pointerdown', function (e) {
+          dragging = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          velocityX = 0;
+          if (dom.setPointerCapture) dom.setPointerCapture(e.pointerId);
+        });
+        dom.addEventListener('pointermove', function (e) {
+          if (!dragging) return;
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          velocityX = dx * 0.012;
+          targetYaw += velocityX;
+          targetPitch = Math.max(-0.42, Math.min(0.42, targetPitch + dy * 0.006));
+        });
+        function endDrag() {
+          dragging = false;
+        }
+        dom.addEventListener('pointerup', endDrag);
+        dom.addEventListener('pointercancel', endDrag);
 
-    window.addEventListener('resize', function () {
-      const w = window.innerWidth;
-      const h = Math.max(1, window.innerHeight);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    });
+        window.addEventListener('resize', function () {
+          const w = window.innerWidth;
+          const h = Math.max(1, window.innerHeight);
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        });
 
-    function animate() {
-      requestAnimationFrame(animate);
-      if (previewMode) {
-        targetYaw += 0.012;
-      } else if (!dragging && Math.abs(velocityX) > 0.0005) {
-        targetYaw += velocityX;
-        velocityX *= 0.92;
-      }
-      yaw += (targetYaw - yaw) * 0.14;
-      pitch += (targetPitch - pitch) * 0.14;
-      pivot.rotation.y = yaw;
-      pivot.rotation.x = pitch;
-      renderer.render(scene, camera);
-    }
-    animate();
-        }) ();
+        function animate() {
+          requestAnimationFrame(animate);
+          if (previewMode) {
+            targetYaw += 0.012;
+          } else if (!dragging && Math.abs(velocityX) > 0.0005) {
+            targetYaw += velocityX;
+            velocityX *= 0.92;
+          }
+          yaw += (targetYaw - yaw) * 0.14;
+          pitch += (targetPitch - pitch) * 0.14;
+          pivot.rotation.y = yaw;
+          pivot.rotation.x = pitch;
+          renderer.render(scene, camera);
+        }
+        animate();
+      })();
   </script>
 </body>
 

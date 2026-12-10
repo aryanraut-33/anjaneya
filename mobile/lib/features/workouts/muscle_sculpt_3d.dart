@@ -429,6 +429,7 @@ class _MuscleSculptModalOverlayState extends State<_MuscleSculptModalOverlay> {
                     recoveringActivations: _showRecoveryMode
                         ? recovery.recoveringActivations
                         : const {},
+                    recoveryMode: _showRecoveryMode,
                     previewMode: false,
                   ),
                 ),
@@ -439,17 +440,17 @@ class _MuscleSculptModalOverlayState extends State<_MuscleSculptModalOverlay> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: const [
                         _RecoveryLegendDot(
-                          color: AnjaneyaColors.accent,
-                          label: 'Today',
+                          color: Color(0xFFF2BD3D),
+                          label: 'Current',
                         ),
                         SizedBox(width: 16),
                         _RecoveryLegendDot(
-                          color: Color(0xFFB86A38),
-                          label: 'Recovering (24–48h)',
+                          color: Color(0xFF24B8F5),
+                          label: 'Previous (24–48h)',
                         ),
                         SizedBox(width: 16),
                         _RecoveryLegendDot(
-                          color: Color(0xFF434754),
+                          color: Color(0xFF1F7A59),
                           label: 'Ready',
                         ),
                       ],
@@ -538,11 +539,13 @@ class _ThreeJsSculptCanvas extends StatefulWidget {
     required this.sets,
     required this.previewMode,
     this.recoveringActivations = const {},
+    this.recoveryMode = false,
   });
 
   final List<WorkoutSet> sets;
   final bool previewMode;
   final Map<MuscleGroup, double> recoveringActivations;
+  final bool recoveryMode;
 
   @override
   State<_ThreeJsSculptCanvas> createState() => _ThreeJsSculptCanvasState();
@@ -631,14 +634,14 @@ class _ThreeJsSculptCanvasState extends State<_ThreeJsSculptCanvas> {
     if (ctrl == null || !_pageReady) return;
     final todayJson = _activationsJson();
     final recJson = _recoveryJson();
-    final combinedKey = '$todayJson|$recJson';
+    final combinedKey = '$todayJson|$recJson|${widget.recoveryMode}';
     if (!force && combinedKey == _lastActivationJson) return;
     _lastActivationJson = combinedKey;
     final escapedToday = jsonEncode(todayJson);
     final escapedRec = jsonEncode(recJson);
     unawaited(
       ctrl.runJavaScript(
-        'window.setMuscleRecovery($escapedToday, $escapedRec);',
+        'window.setMuscleRecovery($escapedToday, $escapedRec, ${widget.recoveryMode});',
       ),
     );
   }
