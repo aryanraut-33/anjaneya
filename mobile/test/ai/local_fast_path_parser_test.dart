@@ -92,6 +92,25 @@ void main() {
     expect(r7.entry?.workout?.setNumber, 4);
     expect(r7.entry?.workout?.weightKg, 40.0);
     expect(r7.entry?.workout?.reps, 2);
+
+    // Bodyweight phrases ("body weight", "bodyweight", "bw", with/without set)
+    final r8 = LocalFastPathParser.parse(
+      'squat set 1, body weight 25 reps,',
+    );
+    expect(r8.decision, FastPathDecision.matched);
+    expect(r8.entry?.workout?.exerciseName, 'Squat');
+    expect(r8.entry?.workout?.setNumber, 1);
+    expect(r8.entry?.workout?.weightKg, 0.0);
+    expect(r8.entry?.workout?.reps, 25);
+
+    final r9 = LocalFastPathParser.parse(
+      'push ups bw 20 reps',
+    );
+    expect(r9.decision, FastPathDecision.matched);
+    expect(r9.entry?.workout?.exerciseName, 'Push Ups');
+    expect(r9.entry?.workout?.setNumber, 1);
+    expect(r9.entry?.workout?.weightKg, 0.0);
+    expect(r9.entry?.workout?.reps, 20);
   });
 
   test('malformed workout routes to workoutNeedsReview and never delegates to LLM', () {

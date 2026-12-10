@@ -464,7 +464,7 @@ class _ExerciseGroupSection extends StatelessWidget {
                   Expanded(
                     child: Text(
                       'Set ${sets[i].setNumber}  ·  '
-                      '${AnjaneyaFormatters.compactNumber(sets[i].weightKg)} kg  ·  '
+                      '${sets[i].weightKg == 0 ? 'Bodyweight' : '${AnjaneyaFormatters.compactNumber(sets[i].weightKg)} kg'}  ·  '
                       '${sets[i].reps} reps',
                       style: AnjaneyaTypography.body.copyWith(
                         color: AnjaneyaColors.textSecondary,

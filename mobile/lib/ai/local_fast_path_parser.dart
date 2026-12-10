@@ -94,7 +94,7 @@ class LocalFastPathParser {
   };
 
   static final RegExp _workoutIntentHint = RegExp(
-    r'\b(reps?|repetitions?|sets?|kg|kgs|kilo|kilos|kilograms?|lbs?|pounds?|bench|squat|deadlift|pulldown|pull\s+down|pushdown|push\s+down|press|curl|curls|row|rows|raises?|fly|flyes|lunge|lunges|dip|dips)\b',
+    r'\b(reps?|repetitions?|sets?|kg|kgs|kilo|kilos|kilograms?|lbs?|pounds?|body\s*weight|bw|bench|squat|deadlift|pulldown|pull\s+down|pushdown|push\s+down|press|curl|curls|row|rows|raises?|fly|flyes|lunge|lunges|dip|dips)\b',
     caseSensitive: false,
   );
 
@@ -164,6 +164,8 @@ class LocalFastPathParser {
         .replaceAll(RegExp(r'\brep\b'), 'reps')
         .replaceAll(RegExp(r'\bpull\s+down\b'), 'pulldown')
         .replaceAll(RegExp(r'\bpush\s+down\b'), 'pushdown')
+        .replaceAll(RegExp(r'\bbody\s+weight\b'), 'bodyweight')
+        .replaceAll(RegExp(r'\bbw\b'), 'bodyweight')
         .replaceAllMapped(
           RegExp(r'\b(\d+(?:\.\d+)?)(kg|lbs|reps)\b'),
           (m) => '${m.group(1)} ${m.group(2)}',
@@ -307,9 +309,10 @@ class LocalFastPathParser {
       );
     }
 
-    // Pattern 2 (bodyweight with set): "<exercise> set <N> <reps> reps"
+    // Pattern 2 (bodyweight with set): "<exercise> set <N> [bodyweight] <reps> reps"
+    // or "<exercise> set <N> bodyweight <reps>"
     final bwSetPattern = RegExp(
-      r'^(.+?)\s+set\s+(\d+)\s+(?:bodyweight\s+)?(?:for\s+)?(\d+)\s+reps?$',
+      r'^(.+?)\s+set\s+(\d+)\s+(?:(?:at\s+|with\s+)?bodyweight\s+)?(?:for\s+)?(\d+)(?:\s+reps?)?$',
     );
     final m2 = bwSetPattern.firstMatch(normalized);
     if (m2 != null) {
@@ -320,6 +323,23 @@ class LocalFastPathParser {
         weightRaw: 0,
         unit: 'kg',
         reps: int.parse(m2.group(3)!),
+      );
+    }
+
+    // Pattern 2b (bodyweight without explicit set number):
+    // "<exercise> bodyweight <reps> [reps]"
+    final bwNoSetPattern = RegExp(
+      r'^(.+?)\s+(?:at\s+|with\s+)?bodyweight\s+(?:for\s+)?(\d+)(?:\s+reps?)?$',
+    );
+    final m2b = bwNoSetPattern.firstMatch(normalized);
+    if (m2b != null) {
+      return _buildWorkoutEntry(
+        rawText: rawText,
+        rawExercise: m2b.group(1)!,
+        setNumber: 1,
+        weightRaw: 0,
+        unit: 'kg',
+        reps: int.parse(m2b.group(2)!),
       );
     }
 

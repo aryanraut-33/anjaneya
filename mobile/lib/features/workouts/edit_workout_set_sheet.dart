@@ -73,6 +73,7 @@ class _WorkoutSetSheetState extends State<_WorkoutSetSheet> {
   late final TextEditingController _weightController;
   late final TextEditingController _repsController;
   late final TextEditingController _setNumberController;
+  bool _isBodyweight = false;
   String? _error;
 
   bool get _isEditing => widget.existing != null;
@@ -81,14 +82,16 @@ class _WorkoutSetSheetState extends State<_WorkoutSetSheet> {
   void initState() {
     super.initState();
     final e = widget.existing;
+    final initialWeight = e?.weightKg ?? widget.prefillWeightKg;
+    _isBodyweight = initialWeight != null && initialWeight == 0;
     _exerciseController = TextEditingController(
       text: e?.exerciseName ?? widget.prefillExercise ?? '',
     );
     _weightController = TextEditingController(
-      text: e != null
-          ? AnjaneyaFormatters.compactNumber(e.weightKg)
-          : widget.prefillWeightKg != null
-              ? AnjaneyaFormatters.compactNumber(widget.prefillWeightKg!)
+      text: _isBodyweight
+          ? '0'
+          : initialWeight != null
+              ? AnjaneyaFormatters.compactNumber(initialWeight)
               : '',
     );
     _repsController = TextEditingController(
@@ -114,7 +117,9 @@ class _WorkoutSetSheetState extends State<_WorkoutSetSheet> {
 
   Future<void> _save() async {
     final name = _exerciseController.text.trim();
-    final weight = double.tryParse(_weightController.text.trim());
+    final weight = _isBodyweight
+        ? 0.0
+        : double.tryParse(_weightController.text.trim());
     final reps = int.tryParse(_repsController.text.trim());
     final setNum = int.tryParse(_setNumberController.text.trim()) ??
         widget.initialSetNumber;
@@ -219,13 +224,19 @@ class _WorkoutSetSheetState extends State<_WorkoutSetSheet> {
                         const SizedBox(height: AnjaneyaSpace.xs),
                         TextField(
                           controller: _weightController,
+                          enabled: !_isBodyweight,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
                           style: AnjaneyaTypography.metricValue.copyWith(
                             fontSize: 16,
+                            color: _isBodyweight
+                                ? AnjaneyaColors.textMuted
+                                : AnjaneyaColors.textPrimary,
                           ),
-                          decoration: const InputDecoration(hintText: '60'),
+                          decoration: InputDecoration(
+                            hintText: _isBodyweight ? 'Bodyweight' : '60',
+                          ),
                         ),
                       ],
                     ),
@@ -273,6 +284,37 @@ class _WorkoutSetSheetState extends State<_WorkoutSetSheet> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: AnjaneyaSpace.sm),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilterChip(
+                  label: const Text('Bodyweight'),
+                  selected: _isBodyweight,
+                  selectedColor: AnjaneyaColors.accentTint,
+                  checkmarkColor: AnjaneyaColors.accent,
+                  side: BorderSide(
+                    color: _isBodyweight
+                        ? AnjaneyaColors.accent
+                        : AnjaneyaColors.border,
+                  ),
+                  labelStyle: AnjaneyaTypography.body.copyWith(
+                    fontSize: 12.5,
+                    color: _isBodyweight
+                        ? AnjaneyaColors.accent
+                        : AnjaneyaColors.textSecondary,
+                  ),
+                  onSelected: (selected) {
+                    setState(() {
+                      _isBodyweight = selected;
+                      if (selected) {
+                        _weightController.text = '0';
+                      } else if (_weightController.text.trim() == '0') {
+                        _weightController.clear();
+                      }
+                    });
+                  },
+                ),
               ),
               if (_error != null) ...[
                 const SizedBox(height: AnjaneyaSpace.sm),
