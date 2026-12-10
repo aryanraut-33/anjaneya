@@ -86,6 +86,15 @@ class AppPreferences extends Table {
   Set<Column<Object>> get primaryKey => {prefKey};
 }
 
+class BodyCheckIns extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get loggedDate => text().unique()();
+  RealColumn get weightKg => real()();
+  RealColumn get bodyFatPct => real().nullable()();
+  TextColumn get note => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 /// Deterministic macro aggregate (computed strictly in Dart/SQL, never by LLM).
 class MacroTotals {
   const MacroTotals({
@@ -173,6 +182,7 @@ class WorkoutDaySummary {
     DietEntries,
     PersonalStaples,
     AppPreferences,
+    BodyCheckIns,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -181,10 +191,18 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+          await m.createAll();
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.createTable(bodyCheckIns);
+          }
+        },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON;');
         },
@@ -675,5 +693,72 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> deletePreference(String key) async {
     await (delete(appPreferences)..where((t) => t.prefKey.equals(key))).go();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Body Check-Ins & Lifetime Activity Streams (Profile Growth & Heatmap)
+  // ---------------------------------------------------------------------------
+
+  Stream<List<BodyCheckIn>> watchBodyCheckIns() {
+    return (select(bodyCheckIns)
+          ..orderBy([(t) => OrderingTerm.asc(t.loggedDate)]))
+        .watch();
+  }
+
+  Future<List<BodyCheckIn>> getAllBodyCheckIns() {
+    return (select(bodyCheckIns)
+          ..orderBy([(t) => OrderingTerm.asc(t.loggedDate)]))
+        .get();
+  }
+
+  Future<int> upsertBodyCheckIn({
+    required String loggedDate,
+    required double weightKg,
+    double? bodyFatPct,
+    String? note,
+  }) async {
+    final trimmedNote = note?.trim();
+    final existing = await (select(bodyCheckIns)
+          ..where((t) => t.loggedDate.equals(loggedDate)))
+        .getSingleOrNull();
+    if (existing != null) {
+      await (update(bodyCheckIns)..where((t) => t.id.equals(existing.id)))
+          .write(
+        BodyCheckInsCompanion(
+          weightKg: Value(weightKg),
+          bodyFatPct: Value(bodyFatPct),
+          note: Value(
+            trimmedNote == null || trimmedNote.isEmpty ? null : trimmedNote,
+          ),
+        ),
+      );
+      return existing.id;
+    }
+    return into(bodyCheckIns).insert(
+      BodyCheckInsCompanion.insert(
+        loggedDate: loggedDate,
+        weightKg: weightKg,
+        bodyFatPct: Value(bodyFatPct),
+        note: Value(
+          trimmedNote == null || trimmedNote.isEmpty ? null : trimmedNote,
+        ),
+      ),
+    );
+  }
+
+  Future<void> deleteBodyCheckIn(int id) {
+    return (delete(bodyCheckIns)..where((t) => t.id.equals(id))).go();
+  }
+
+  Stream<List<WorkoutSet>> watchAllWorkoutSets() {
+    return (select(workoutSets)
+          ..orderBy([(t) => OrderingTerm.asc(t.loggedDate)]))
+        .watch();
+  }
+
+  Stream<List<DietEntry>> watchAllDietEntries() {
+    return (select(dietEntries)
+          ..orderBy([(t) => OrderingTerm.asc(t.loggedDate)]))
+        .watch();
   }
 }

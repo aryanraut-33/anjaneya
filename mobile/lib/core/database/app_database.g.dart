@@ -2588,6 +2588,410 @@ class AppPreferencesCompanion extends UpdateCompanion<AppPreference> {
   }
 }
 
+class $BodyCheckInsTable extends BodyCheckIns
+    with TableInfo<$BodyCheckInsTable, BodyCheckIn> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BodyCheckInsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _loggedDateMeta = const VerificationMeta(
+    'loggedDate',
+  );
+  @override
+  late final GeneratedColumn<String> loggedDate = GeneratedColumn<String>(
+    'logged_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _weightKgMeta = const VerificationMeta(
+    'weightKg',
+  );
+  @override
+  late final GeneratedColumn<double> weightKg = GeneratedColumn<double>(
+    'weight_kg',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyFatPctMeta = const VerificationMeta(
+    'bodyFatPct',
+  );
+  @override
+  late final GeneratedColumn<double> bodyFatPct = GeneratedColumn<double>(
+    'body_fat_pct',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    loggedDate,
+    weightKg,
+    bodyFatPct,
+    note,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'body_check_ins';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BodyCheckIn> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('logged_date')) {
+      context.handle(
+        _loggedDateMeta,
+        loggedDate.isAcceptableOrUnknown(data['logged_date']!, _loggedDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_loggedDateMeta);
+    }
+    if (data.containsKey('weight_kg')) {
+      context.handle(
+        _weightKgMeta,
+        weightKg.isAcceptableOrUnknown(data['weight_kg']!, _weightKgMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_weightKgMeta);
+    }
+    if (data.containsKey('body_fat_pct')) {
+      context.handle(
+        _bodyFatPctMeta,
+        bodyFatPct.isAcceptableOrUnknown(
+          data['body_fat_pct']!,
+          _bodyFatPctMeta,
+        ),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BodyCheckIn map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BodyCheckIn(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      loggedDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}logged_date'],
+      )!,
+      weightKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}weight_kg'],
+      )!,
+      bodyFatPct: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}body_fat_pct'],
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $BodyCheckInsTable createAlias(String alias) {
+    return $BodyCheckInsTable(attachedDatabase, alias);
+  }
+}
+
+class BodyCheckIn extends DataClass implements Insertable<BodyCheckIn> {
+  final int id;
+  final String loggedDate;
+  final double weightKg;
+  final double? bodyFatPct;
+  final String? note;
+  final DateTime createdAt;
+  const BodyCheckIn({
+    required this.id,
+    required this.loggedDate,
+    required this.weightKg,
+    this.bodyFatPct,
+    this.note,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['logged_date'] = Variable<String>(loggedDate);
+    map['weight_kg'] = Variable<double>(weightKg);
+    if (!nullToAbsent || bodyFatPct != null) {
+      map['body_fat_pct'] = Variable<double>(bodyFatPct);
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  BodyCheckInsCompanion toCompanion(bool nullToAbsent) {
+    return BodyCheckInsCompanion(
+      id: Value(id),
+      loggedDate: Value(loggedDate),
+      weightKg: Value(weightKg),
+      bodyFatPct: bodyFatPct == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bodyFatPct),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory BodyCheckIn.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BodyCheckIn(
+      id: serializer.fromJson<int>(json['id']),
+      loggedDate: serializer.fromJson<String>(json['loggedDate']),
+      weightKg: serializer.fromJson<double>(json['weightKg']),
+      bodyFatPct: serializer.fromJson<double?>(json['bodyFatPct']),
+      note: serializer.fromJson<String?>(json['note']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'loggedDate': serializer.toJson<String>(loggedDate),
+      'weightKg': serializer.toJson<double>(weightKg),
+      'bodyFatPct': serializer.toJson<double?>(bodyFatPct),
+      'note': serializer.toJson<String?>(note),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  BodyCheckIn copyWith({
+    int? id,
+    String? loggedDate,
+    double? weightKg,
+    Value<double?> bodyFatPct = const Value.absent(),
+    Value<String?> note = const Value.absent(),
+    DateTime? createdAt,
+  }) => BodyCheckIn(
+    id: id ?? this.id,
+    loggedDate: loggedDate ?? this.loggedDate,
+    weightKg: weightKg ?? this.weightKg,
+    bodyFatPct: bodyFatPct.present ? bodyFatPct.value : this.bodyFatPct,
+    note: note.present ? note.value : this.note,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  BodyCheckIn copyWithCompanion(BodyCheckInsCompanion data) {
+    return BodyCheckIn(
+      id: data.id.present ? data.id.value : this.id,
+      loggedDate: data.loggedDate.present
+          ? data.loggedDate.value
+          : this.loggedDate,
+      weightKg: data.weightKg.present ? data.weightKg.value : this.weightKg,
+      bodyFatPct: data.bodyFatPct.present
+          ? data.bodyFatPct.value
+          : this.bodyFatPct,
+      note: data.note.present ? data.note.value : this.note,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BodyCheckIn(')
+          ..write('id: $id, ')
+          ..write('loggedDate: $loggedDate, ')
+          ..write('weightKg: $weightKg, ')
+          ..write('bodyFatPct: $bodyFatPct, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, loggedDate, weightKg, bodyFatPct, note, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BodyCheckIn &&
+          other.id == this.id &&
+          other.loggedDate == this.loggedDate &&
+          other.weightKg == this.weightKg &&
+          other.bodyFatPct == this.bodyFatPct &&
+          other.note == this.note &&
+          other.createdAt == this.createdAt);
+}
+
+class BodyCheckInsCompanion extends UpdateCompanion<BodyCheckIn> {
+  final Value<int> id;
+  final Value<String> loggedDate;
+  final Value<double> weightKg;
+  final Value<double?> bodyFatPct;
+  final Value<String?> note;
+  final Value<DateTime> createdAt;
+  const BodyCheckInsCompanion({
+    this.id = const Value.absent(),
+    this.loggedDate = const Value.absent(),
+    this.weightKg = const Value.absent(),
+    this.bodyFatPct = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  BodyCheckInsCompanion.insert({
+    this.id = const Value.absent(),
+    required String loggedDate,
+    required double weightKg,
+    this.bodyFatPct = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  }) : loggedDate = Value(loggedDate),
+       weightKg = Value(weightKg);
+  static Insertable<BodyCheckIn> custom({
+    Expression<int>? id,
+    Expression<String>? loggedDate,
+    Expression<double>? weightKg,
+    Expression<double>? bodyFatPct,
+    Expression<String>? note,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (loggedDate != null) 'logged_date': loggedDate,
+      if (weightKg != null) 'weight_kg': weightKg,
+      if (bodyFatPct != null) 'body_fat_pct': bodyFatPct,
+      if (note != null) 'note': note,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  BodyCheckInsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? loggedDate,
+    Value<double>? weightKg,
+    Value<double?>? bodyFatPct,
+    Value<String?>? note,
+    Value<DateTime>? createdAt,
+  }) {
+    return BodyCheckInsCompanion(
+      id: id ?? this.id,
+      loggedDate: loggedDate ?? this.loggedDate,
+      weightKg: weightKg ?? this.weightKg,
+      bodyFatPct: bodyFatPct ?? this.bodyFatPct,
+      note: note ?? this.note,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (loggedDate.present) {
+      map['logged_date'] = Variable<String>(loggedDate.value);
+    }
+    if (weightKg.present) {
+      map['weight_kg'] = Variable<double>(weightKg.value);
+    }
+    if (bodyFatPct.present) {
+      map['body_fat_pct'] = Variable<double>(bodyFatPct.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BodyCheckInsCompanion(')
+          ..write('id: $id, ')
+          ..write('loggedDate: $loggedDate, ')
+          ..write('weightKg: $weightKg, ')
+          ..write('bodyFatPct: $bodyFatPct, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2598,6 +3002,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $AppPreferencesTable appPreferences = $AppPreferencesTable(this);
+  late final $BodyCheckInsTable bodyCheckIns = $BodyCheckInsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2608,6 +3013,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     dietEntries,
     personalStaples,
     appPreferences,
+    bodyCheckIns,
   ];
 }
 
@@ -3924,6 +4330,223 @@ typedef $$AppPreferencesTableProcessedTableManager =
       AppPreference,
       PrefetchHooks Function()
     >;
+typedef $$BodyCheckInsTableCreateCompanionBuilder =
+    BodyCheckInsCompanion Function({
+      Value<int> id,
+      required String loggedDate,
+      required double weightKg,
+      Value<double?> bodyFatPct,
+      Value<String?> note,
+      Value<DateTime> createdAt,
+    });
+typedef $$BodyCheckInsTableUpdateCompanionBuilder =
+    BodyCheckInsCompanion Function({
+      Value<int> id,
+      Value<String> loggedDate,
+      Value<double> weightKg,
+      Value<double?> bodyFatPct,
+      Value<String?> note,
+      Value<DateTime> createdAt,
+    });
+
+class $$BodyCheckInsTableFilterComposer
+    extends Composer<_$AppDatabase, $BodyCheckInsTable> {
+  $$BodyCheckInsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get loggedDate => $composableBuilder(
+    column: $table.loggedDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get weightKg => $composableBuilder(
+    column: $table.weightKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get bodyFatPct => $composableBuilder(
+    column: $table.bodyFatPct,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BodyCheckInsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BodyCheckInsTable> {
+  $$BodyCheckInsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get loggedDate => $composableBuilder(
+    column: $table.loggedDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get weightKg => $composableBuilder(
+    column: $table.weightKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get bodyFatPct => $composableBuilder(
+    column: $table.bodyFatPct,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BodyCheckInsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BodyCheckInsTable> {
+  $$BodyCheckInsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get loggedDate => $composableBuilder(
+    column: $table.loggedDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get weightKg =>
+      $composableBuilder(column: $table.weightKg, builder: (column) => column);
+
+  GeneratedColumn<double> get bodyFatPct => $composableBuilder(
+    column: $table.bodyFatPct,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$BodyCheckInsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BodyCheckInsTable,
+          BodyCheckIn,
+          $$BodyCheckInsTableFilterComposer,
+          $$BodyCheckInsTableOrderingComposer,
+          $$BodyCheckInsTableAnnotationComposer,
+          $$BodyCheckInsTableCreateCompanionBuilder,
+          $$BodyCheckInsTableUpdateCompanionBuilder,
+          (
+            BodyCheckIn,
+            BaseReferences<_$AppDatabase, $BodyCheckInsTable, BodyCheckIn>,
+          ),
+          BodyCheckIn,
+          PrefetchHooks Function()
+        > {
+  $$BodyCheckInsTableTableManager(_$AppDatabase db, $BodyCheckInsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BodyCheckInsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BodyCheckInsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BodyCheckInsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> loggedDate = const Value.absent(),
+                Value<double> weightKg = const Value.absent(),
+                Value<double?> bodyFatPct = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => BodyCheckInsCompanion(
+                id: id,
+                loggedDate: loggedDate,
+                weightKg: weightKg,
+                bodyFatPct: bodyFatPct,
+                note: note,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String loggedDate,
+                required double weightKg,
+                Value<double?> bodyFatPct = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => BodyCheckInsCompanion.insert(
+                id: id,
+                loggedDate: loggedDate,
+                weightKg: weightKg,
+                bodyFatPct: bodyFatPct,
+                note: note,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BodyCheckInsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BodyCheckInsTable,
+      BodyCheckIn,
+      $$BodyCheckInsTableFilterComposer,
+      $$BodyCheckInsTableOrderingComposer,
+      $$BodyCheckInsTableAnnotationComposer,
+      $$BodyCheckInsTableCreateCompanionBuilder,
+      $$BodyCheckInsTableUpdateCompanionBuilder,
+      (
+        BodyCheckIn,
+        BaseReferences<_$AppDatabase, $BodyCheckInsTable, BodyCheckIn>,
+      ),
+      BodyCheckIn,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3938,4 +4561,6 @@ class $AppDatabaseManager {
       $$PersonalStaplesTableTableManager(_db, _db.personalStaples);
   $$AppPreferencesTableTableManager get appPreferences =>
       $$AppPreferencesTableTableManager(_db, _db.appPreferences);
+  $$BodyCheckInsTableTableManager get bodyCheckIns =>
+      $$BodyCheckInsTableTableManager(_db, _db.bodyCheckIns);
 }

@@ -53,6 +53,15 @@ abstract final class AnjaneyaColors {
   static const Color danger = _Primitives.danger400;
   static const Color dangerTint = _Primitives.dangerTint;
   static const Color success = _Primitives.success400;
+
+  // GitHub-style combined activity heatmap palette + purple designated rest day
+  static const Color heatmapEmpty = Color(0xFF161820);
+  static const Color heatmapGreen1 = Color(0xFF163C29);
+  static const Color heatmapGreen2 = Color(0xFF1F6B43);
+  static const Color heatmapGreen3 = Color(0xFF2EA043);
+  static const Color heatmapGreen4 = Color(0xFF39D353);
+  static const Color heatmapRestDay = Color(0xFF8B5CF6);
+  static const Color heatmapRestDayTint = Color(0x268B5CF6);
 }
 
 abstract final class AnjaneyaSpace {

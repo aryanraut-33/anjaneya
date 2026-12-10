@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../ai/gemini_cloud_backend.dart';
 import '../../ai/gemma_engine_service.dart';
+import '../../features/profile/user_profile.dart';
 import '../../features/queue/extraction_queue_service.dart';
 import '../../features/timer/android_rest_alert_sink.dart';
 import '../../features/timer/rest_timer_controller.dart';
@@ -56,10 +57,12 @@ class AppController extends ChangeNotifier {
     PttAudioRecorder? pttRecorder,
     RestAlertSink? restAlertSink,
     DateTime? initialDate,
+    DateTime Function()? clock,
     this.autoDiscoverModels = true,
   })  : db = database ?? AppDatabase.defaults(),
         pttRecorder = pttRecorder ?? PttAudioRecorder(),
-        _selectedDate = _stripTime(initialDate ?? DateTime.now()) {
+        _clock = clock ?? DateTime.now,
+        _selectedDate = _stripTime(initialDate ?? (clock ?? DateTime.now)()) {
     this.sttService = sttService ??
         CloudFallbackSttService(
           primary: SarvamSttClient(apiKeyProvider: () => _sarvamApiKey),
@@ -96,10 +99,14 @@ class AppController extends ChangeNotifier {
   static const String _prefTargetProtein = 'target_protein_g';
   static const String _prefTargetCarbs = 'target_carbs_g';
   static const String _prefTargetFat = 'target_fat_g';
+  static const String _prefUserProfile = 'user_profile_json';
+  static const String _prefWalkthroughDone = 'walkthrough_completed';
+  static const String _prefWeeklySnoozedDate = 'weekly_checkin_snoozed_date';
 
   final AppDatabase db;
   late final LocalSttService sttService;
   final PttAudioRecorder pttRecorder;
+  final DateTime Function() _clock;
   final bool autoDiscoverModels;
 
   late final LocalLlmBackend _llmBackend;
@@ -117,11 +124,27 @@ class AppController extends ChangeNotifier {
   String? _sttError;
   String _sttModelDir = SttModelConfig.defaultWhisperDir;
   NutritionTargets _targets = const NutritionTargets();
+  UserProfile? _userProfile;
+  bool _hasCompletedWalkthrough = false;
+  String? _weeklyReminderSnoozedDate;
 
+  DateTime get now => _clock();
   DateTime get selectedDate => _selectedDate;
   String get selectedDateKey => formatLoggedDate(_selectedDate);
   int get activeTabIndex => _activeTabIndex;
   bool get isInitialized => _initialized;
+  UserProfile? get userProfile => _userProfile;
+  bool get hasCompletedProfileSetup => _userProfile != null;
+  bool get hasCompletedWalkthrough => _hasCompletedWalkthrough;
+  bool get shouldShowWalkthrough =>
+      hasCompletedProfileSetup && !_hasCompletedWalkthrough;
+  bool get isWeeklyCheckInDue {
+    final profile = _userProfile;
+    if (profile == null) return false;
+    final todayKey = formatLoggedDate(_clock());
+    if (_weeklyReminderSnoozedDate == todayKey) return false;
+    return profile.isWeeklyCheckInDue(_clock());
+  }
   String get sarvamApiKey => _sarvamApiKey;
   bool get hasSarvamApiKey => _sarvamApiKey.trim().isNotEmpty;
   String get groqApiKey => _groqApiKey;
@@ -203,6 +226,13 @@ class AppController extends ChangeNotifier {
     } else if (autoDiscoverModels) {
       _sttModelDir = await _discoverDefaultSttDir();
     }
+
+    _userProfile = UserProfile.tryFromJsonString(
+      await db.getPreference(_prefUserProfile),
+    );
+    _hasCompletedWalkthrough =
+        (await db.getPreference(_prefWalkthroughDone)) == 'true';
+    _weeklyReminderSnoozedDate = await db.getPreference(_prefWeeklySnoozedDate);
   }
 
   Future<String> _discoverDefaultSttDir() async {
@@ -286,6 +316,100 @@ class AppController extends ChangeNotifier {
     );
     await db.setPreference(_prefTargetCarbs, next.carbsG.toStringAsFixed(0));
     await db.setPreference(_prefTargetFat, next.fatG.toStringAsFixed(0));
+    notifyListeners();
+  }
+
+  /// Saves or updates the user's gym profile. When [logInitialCheckIn] is true,
+  /// records the starting weight in `body_check_ins` to anchor weight tracking.
+  Future<void> saveUserProfile(
+    UserProfile profile, {
+    bool logInitialCheckIn = false,
+    bool applySuggestedTargets = false,
+  }) async {
+    _userProfile = profile;
+    await db.setPreference(_prefUserProfile, profile.toJsonString());
+
+    if (logInitialCheckIn && profile.currentWeightKg > 0) {
+      await db.upsertBodyCheckIn(
+        loggedDate: profile.lastCheckInDate,
+        weightKg: profile.currentWeightKg,
+        bodyFatPct: profile.bodyFatPct,
+        note: 'Starting check-in',
+      );
+    }
+
+    if (applySuggestedTargets) {
+      final kcal = profile.suggestedDailyKcal.toDouble();
+      final protein = profile.suggestedDailyProteinG.toDouble();
+      final fat = ((kcal * 0.25) / 9).roundToDouble();
+      final carbs =
+          (((kcal - (protein * 4) - (fat * 9)) / 4).clamp(60, 600)).roundToDouble();
+      await updateNutritionTargets(
+        NutritionTargets(
+          kcal: kcal,
+          proteinG: protein,
+          carbsG: carbs,
+          fatG: fat,
+        ),
+      );
+      return;
+    }
+
+    notifyListeners();
+  }
+
+  /// Logs a weekly (or ad-hoc) volatile body metrics check-in, updating the
+  /// profile's current weight / body fat and resetting the 7-day reminder timer.
+  Future<void> logBodyCheckIn({
+    required double weightKg,
+    double? bodyFatPct,
+    String? note,
+    DateTime? date,
+  }) async {
+    final effectiveDate = date ?? _clock();
+    final dateKey = formatLoggedDate(effectiveDate);
+    await db.upsertBodyCheckIn(
+      loggedDate: dateKey,
+      weightKg: weightKg,
+      bodyFatPct: bodyFatPct,
+      note: note,
+    );
+
+    final current = _userProfile;
+    if (current != null) {
+      final updated = current.copyWith(
+        currentWeightKg: weightKg,
+        bodyFatPct: bodyFatPct ?? current.bodyFatPct,
+        lastCheckInDate: dateKey,
+      );
+      _userProfile = updated;
+      await db.setPreference(_prefUserProfile, updated.toJsonString());
+    }
+
+    _weeklyReminderSnoozedDate = null;
+    await db.deletePreference(_prefWeeklySnoozedDate);
+    notifyListeners();
+  }
+
+  /// Dismisses the weekly check-in reminder banner until tomorrow.
+  Future<void> snoozeWeeklyReminderToday() async {
+    final todayKey = formatLoggedDate(_clock());
+    _weeklyReminderSnoozedDate = todayKey;
+    await db.setPreference(_prefWeeklySnoozedDate, todayKey);
+    notifyListeners();
+  }
+
+  Future<void> completeWalkthrough() async {
+    if (_hasCompletedWalkthrough) return;
+    _hasCompletedWalkthrough = true;
+    await db.setPreference(_prefWalkthroughDone, 'true');
+    notifyListeners();
+  }
+
+  Future<void> restartWalkthrough() async {
+    _hasCompletedWalkthrough = false;
+    await db.setPreference(_prefWalkthroughDone, 'false');
+    _activeTabIndex = 0;
     notifyListeners();
   }
 
