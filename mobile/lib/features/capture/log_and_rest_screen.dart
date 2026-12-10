@@ -386,60 +386,9 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
                           child: Semantics(
                             button: true,
                             label: 'Hold to dictate workout set or meal',
-                            child: AnimatedScale(
-                              scale: _isHoldingMic ? 1.07 : 1.0,
-                              duration: const Duration(milliseconds: 120),
-                              child: Container(
-                                width: 118,
-                                height: 118,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: _isHoldingMic
-                                        ? AnjaneyaColors.accent
-                                        : AnjaneyaColors.accent
-                                            .withValues(alpha: 0.35),
-                                    width: _isHoldingMic ? 2.5 : 1.2,
-                                  ),
-                                  boxShadow: _isHoldingMic
-                                      ? [
-                                          BoxShadow(
-                                            color: AnjaneyaColors.accent
-                                                .withValues(alpha: 0.30),
-                                            blurRadius: 28,
-                                            spreadRadius: 4,
-                                          ),
-                                        ]
-                                      : null,
-                                ),
-                                child: Container(
-                                  width: 96,
-                                  height: 96,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: _isHoldingMic
-                                        ? AnjaneyaColors.accentPressed
-                                        : AnjaneyaColors.accent,
-                                  ),
-                                  child: _isBusy
-                                      ? const Center(
-                                          child: SizedBox(
-                                            width: 28,
-                                            height: 28,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2.5,
-                                              color: AnjaneyaColors.onAccent,
-                                            ),
-                                          ),
-                                        )
-                                      : const Icon(
-                                          Icons.mic_rounded,
-                                          size: 38,
-                                          color: AnjaneyaColors.onAccent,
-                                        ),
-                                ),
-                              ),
+                            child: _Tactile3dMicPuck(
+                              isPressed: _isHoldingMic,
+                              isBusy: _isBusy,
                             ),
                           ),
                         ),
@@ -654,6 +603,192 @@ class _TimerPresetCard extends StatelessWidget {
             Text(cuesLabel, style: AnjaneyaTypography.bodyMuted),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _Tactile3dMicPuck extends StatefulWidget {
+  const _Tactile3dMicPuck({
+    required this.isPressed,
+    required this.isBusy,
+  });
+
+  final bool isPressed;
+  final bool isBusy;
+
+  @override
+  State<_Tactile3dMicPuck> createState() => _Tactile3dMicPuckState();
+}
+
+class _Tactile3dMicPuckState extends State<_Tactile3dMicPuck>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1150),
+    );
+    if (widget.isPressed) {
+      _pulseCtrl.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _Tactile3dMicPuck oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isPressed && !_pulseCtrl.isAnimating) {
+      _pulseCtrl.repeat();
+    } else if (!widget.isPressed && _pulseCtrl.isAnimating) {
+      _pulseCtrl.stop();
+      _pulseCtrl.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulseCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pressed = widget.isPressed;
+    return SizedBox(
+      width: 132,
+      height: 132,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (pressed)
+            AnimatedBuilder(
+              animation: _pulseCtrl,
+              builder: (_, _) {
+                final t = _pulseCtrl.value;
+                return Transform.scale(
+                  scale: 0.90 + t * 0.24,
+                  child: Container(
+                    width: 116,
+                    height: 116,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AnjaneyaColors.accent
+                            .withValues(alpha: (1.0 - t) * 0.45),
+                        width: 1.6,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          // Recessed obsidian chassis bezel
+          Container(
+            width: 118,
+            height: 118,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF040406),
+                  Color(0xFF14151C),
+                ],
+              ),
+              border: Border.all(
+                color: pressed
+                    ? AnjaneyaColors.accent.withValues(alpha: 0.65)
+                    : const Color(0x28FFFFFF),
+                width: pressed ? 1.4 : 0.9,
+              ),
+              boxShadow: [
+                if (pressed)
+                  BoxShadow(
+                    color: AnjaneyaColors.accent.withValues(alpha: 0.22),
+                    blurRadius: 24,
+                    spreadRadius: 2,
+                  ),
+              ],
+            ),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 110),
+              curve: Curves.easeOutCubic,
+              transform: Matrix4.translationValues(0, pressed ? 2.5 : -1.0, 0),
+              width: pressed ? 92 : 96,
+              height: pressed ? 92 : 96,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  center: pressed
+                      ? const Alignment(0.0, 0.15)
+                      : const Alignment(-0.28, -0.35),
+                  radius: 0.95,
+                  colors: pressed
+                      ? const [
+                          Color(0xFFC8A068),
+                          Color(0xFFAE864E),
+                          Color(0xFF8C6837),
+                        ]
+                      : const [
+                          Color(0xFFF3D9AD),
+                          Color(0xFFD4AF7A),
+                          Color(0xFF9F7A46),
+                        ],
+                  stops: const [0.0, 0.56, 1.0],
+                ),
+                border: Border.all(
+                  color: pressed
+                      ? const Color(0x40000000)
+                      : const Color(0x80FFF4DE),
+                  width: 1.1,
+                ),
+                boxShadow: pressed
+                    ? const [
+                        BoxShadow(
+                          color: Color(0xCC000000),
+                          offset: Offset(0, 2),
+                          blurRadius: 6,
+                        ),
+                      ]
+                    : const [
+                        BoxShadow(
+                          color: Color(0xDD000000),
+                          offset: Offset(0, 10),
+                          blurRadius: 18,
+                          spreadRadius: -2,
+                        ),
+                        BoxShadow(
+                          color: Color(0x30D4AF7A),
+                          offset: Offset(0, 4),
+                          blurRadius: 16,
+                          spreadRadius: -4,
+                        ),
+                      ],
+              ),
+              child: widget.isBusy
+                  ? const Center(
+                      child: SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: AnjaneyaColors.onAccent,
+                        ),
+                      ),
+                    )
+                  : const Icon(
+                      Icons.mic_rounded,
+                      size: 36,
+                      color: AnjaneyaColors.onAccent,
+                    ),
+            ),
+          ),
+        ],
       ),
     );
   }
