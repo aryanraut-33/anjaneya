@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
@@ -13,9 +14,73 @@ import '../staples/staples_screen.dart';
 import '../timer/rest_timer_controller.dart';
 import '../workouts/workouts_screen.dart';
 
-/// Root navigation shell with a frosted liquid-glass floating capsule dock:
-/// `Home` · `Workouts` · centered burnished-gold `LOG` Mic puck · `Meals` · `Staples`,
-/// plus smooth horizontal swipe gestures between tabs.
+/// Light-force horizontal page physics so a gentle thumb flick glides smoothly
+/// between Home, Workouts, Meals, and Staples.
+class _LightSwipePagePhysics extends PageScrollPhysics {
+  const _LightSwipePagePhysics({super.parent});
+
+  @override
+  _LightSwipePagePhysics applyTo(ScrollPhysics? ancestor) {
+    return _LightSwipePagePhysics(parent: buildParent(ancestor));
+  }
+
+  @override
+  double get minFlingVelocity => 45.0;
+
+  @override
+  double get minFlingDistance => 6.0;
+
+  @override
+  double? get dragStartDistanceMotionThreshold => 6.0;
+
+  @override
+  SpringDescription get spring => const SpringDescription(
+        mass: 50,
+        stiffness: 140,
+        damping: 1.0,
+      );
+
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
+    if ((velocity <= 0.0 && position.pixels <= position.minScrollExtent) ||
+        (velocity >= 0.0 && position.pixels >= position.maxScrollExtent)) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+
+    final viewport = position.viewportDimension;
+    if (viewport <= 0) return super.createBallisticSimulation(position, velocity);
+
+    final currentPage = position.pixels / viewport;
+    double targetPage;
+    if (velocity.abs() >= minFlingVelocity) {
+      targetPage = velocity > 0
+          ? currentPage.floorToDouble() + 1.0
+          : currentPage.ceilToDouble() - 1.0;
+    } else {
+      targetPage = currentPage.roundToDouble();
+    }
+
+    final maxPage = (position.maxScrollExtent / viewport).roundToDouble();
+    targetPage = targetPage.clamp(0.0, maxPage);
+    final targetPixels = targetPage * viewport;
+
+    if ((targetPixels - position.pixels).abs() < 0.5) return null;
+    return ScrollSpringSimulation(
+      spring,
+      position.pixels,
+      targetPixels,
+      velocity,
+      tolerance: toleranceFor(position),
+    );
+  }
+}
+
+/// Root navigation shell with light-force horizontal swipe navigation and a
+/// frosted liquid-glass floating capsule dock:
+/// `Home` · `Workouts` · centered burnished-gold `LOG` Mic puck · `Meals` · `Staples`.
 class AnjaneyaShell extends StatefulWidget {
   const AnjaneyaShell({super.key});
 
@@ -25,35 +90,38 @@ class AnjaneyaShell extends StatefulWidget {
 
 class _AnjaneyaShellState extends State<AnjaneyaShell> {
   PageController? _pageController;
-  int _lastSyncedTab = 0;
+  bool _isAnimatingTab = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final controller = AppScope.of(context);
-    final activeTab = controller.activeTabIndex;
-    if (_pageController == null) {
-      _lastSyncedTab = activeTab;
-      _pageController = PageController(initialPage: activeTab);
-    } else if (activeTab != _lastSyncedTab) {
-      _lastSyncedTab = activeTab;
-      if (_pageController!.hasClients) {
-        final currentPage = _pageController!.page?.round();
-        if (currentPage != activeTab) {
-          _pageController!.animateToPage(
-            activeTab,
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeOutCubic,
-          );
-        }
-      }
-    }
+    _pageController ??= PageController(initialPage: controller.activeTabIndex);
   }
 
   @override
   void dispose() {
     _pageController?.dispose();
     super.dispose();
+  }
+
+  void _selectTab(AppController controller, int index) {
+    controller.setActiveTab(index);
+    final pc = _pageController;
+    if (pc == null || !pc.hasClients) return;
+    final current = pc.page?.round() ?? controller.activeTabIndex;
+    if (current == index) return;
+
+    _isAnimatingTab = true;
+    unawaited(
+      pc
+          .animateToPage(
+            index,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() => _isAnimatingTab = false),
+    );
   }
 
   Route<void> _liquidRoute(Widget child) {
@@ -120,15 +188,17 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
               children: [
                 PageView(
                   controller: _pageController,
+                  physics: const _LightSwipePagePhysics(),
                   onPageChanged: (index) {
-                    _lastSyncedTab = index;
-                    controller.setActiveTab(index);
+                    if (!_isAnimatingTab) {
+                      controller.setActiveTab(index);
+                    }
                   },
                   children: [
                     HomeScreen(
                       onOpenSettings: () => _openSettings(context),
                       onOpenLogAndRest: () => _openLogAndRest(context),
-                      onOpenWorkouts: () => controller.setActiveTab(1),
+                      onOpenWorkouts: () => _selectTab(controller, 1),
                     ),
                     WorkoutsScreen(
                       onOpenLogAndRest: () => _openLogAndRest(context),
@@ -165,7 +235,7 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
               ),
               child: _FloatingCapsuleDock(
                 activeTab: activeTab,
-                onSelectTab: controller.setActiveTab,
+                onSelectTab: (index) => _selectTab(controller, index),
                 onOpenLogAndRest: () => _openLogAndRest(context),
               ),
             ),
