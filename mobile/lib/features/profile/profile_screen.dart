@@ -10,8 +10,9 @@ import 'user_profile.dart';
 import 'weekly_checkin_sheet.dart';
 import 'weight_progression_card.dart';
 
-/// Minimal obsidian Profile screen showcasing athlete stats, rest-day-aware
-/// streaks, GitHub-style combined activity heatmap, and weight progression.
+/// Editorial, boxless obsidian Profile screen with generous whitespace,
+/// ambient luminance, rest-day-aware streak hero, open-canvas GitHub heatmap,
+/// weight progression curve, and daily nutrition targets.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({
     super.key,
@@ -30,6 +31,17 @@ class ProfileScreen extends StatelessWidget {
     DateTime.sunday: 'Sun',
   };
 
+  Future<void> _openEditor(BuildContext context, UserProfile? profile) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ProfileSetupScreen(
+          initialProfile: profile,
+          isEditing: true,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = AppScope.of(context);
@@ -37,89 +49,105 @@ class ProfileScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AnjaneyaColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Sticky minimal header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AnjaneyaSpace.md,
-                AnjaneyaSpace.sm,
-                AnjaneyaSpace.md,
-                AnjaneyaSpace.xs,
+      body: Stack(
+        children: [
+          // Whisper-soft atmospheric radial spotlight (no hard edges or boxes)
+          Positioned(
+            top: -110,
+            left: -40,
+            right: -40,
+            height: 320,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0, -0.2),
+                    radius: 0.9,
+                    colors: [
+                      AnjaneyaColors.accent.withValues(alpha: 0.11),
+                      AnjaneyaColors.background.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
               ),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Back',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.arrow_back_rounded,
-                      size: 20,
-                      color: AnjaneyaColors.textSecondary,
-                    ),
+            ),
+          ),
+          SafeArea(
+            child: Column(
+              children: [
+                // Sticky minimal header (zero bottom divider)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AnjaneyaSpace.md,
+                    AnjaneyaSpace.sm,
+                    AnjaneyaSpace.md,
+                    AnjaneyaSpace.xs,
                   ),
-                  const SizedBox(width: 4),
-                  const Expanded(
-                    child: Text(
-                      'PROFILE',
-                      style: AnjaneyaTypography.displayTitle,
-                    ),
-                  ),
-                  if (onReplayWalkthrough != null)
-                    IconButton(
-                      tooltip: 'App walkthrough',
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        onReplayWalkthrough!();
-                      },
-                      icon: const Icon(
-                        Icons.help_outline_rounded,
-                        size: 20,
-                        color: AnjaneyaColors.textSecondary,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Back',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(
+                          Icons.arrow_back_rounded,
+                          size: 20,
+                          color: AnjaneyaColors.textSecondary,
+                        ),
                       ),
-                    ),
-                  IconButton(
-                    tooltip: 'Edit profile',
-                    onPressed: () async {
-                      await Navigator.of(context).push<bool>(
-                        MaterialPageRoute(
-                          builder: (_) => ProfileSetupScreen(
-                            initialProfile: profile,
-                            isEditing: true,
+                      const SizedBox(width: 4),
+                      const Expanded(
+                        child: Text(
+                          'PROFILE',
+                          style: AnjaneyaTypography.displayTitle,
+                        ),
+                      ),
+                      if (onReplayWalkthrough != null)
+                        IconButton(
+                          tooltip: 'App walkthrough',
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onReplayWalkthrough!();
+                          },
+                          icon: const Icon(
+                            Icons.help_outline_rounded,
+                            size: 20,
+                            color: AnjaneyaColors.textSecondary,
                           ),
                         ),
-                      );
-                    },
-                    icon: const Icon(
-                      Icons.edit_outlined,
-                      size: 20,
-                      color: AnjaneyaColors.textSecondary,
-                    ),
+                      IconButton(
+                        tooltip: 'Edit profile',
+                        onPressed: () => _openEditor(context, profile),
+                        icon: const Icon(
+                          Icons.edit_outlined,
+                          size: 20,
+                          color: AnjaneyaColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                Expanded(
+                  child: profile == null
+                      ? _EmptyProfileState(
+                          onSetup: () {
+                            Navigator.of(context).push<bool>(
+                              MaterialPageRoute(
+                                builder: (_) => const ProfileSetupScreen(),
+                              ),
+                            );
+                          },
+                        )
+                      : _ProfileBody(
+                          profile: profile,
+                          controller: controller,
+                          onEditProfile: () => _openEditor(context, profile),
+                        ),
+                ),
+              ],
             ),
-            const Divider(height: 1, color: AnjaneyaColors.hairline),
-            Expanded(
-              child: profile == null
-                  ? _EmptyProfileState(
-                      onSetup: () {
-                        Navigator.of(context).push<bool>(
-                          MaterialPageRoute(
-                            builder: (_) => const ProfileSetupScreen(),
-                          ),
-                        );
-                      },
-                    )
-                  : _ProfileBody(
-                      profile: profile,
-                      controller: controller,
-                    ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -129,13 +157,17 @@ class _ProfileBody extends StatelessWidget {
   const _ProfileBody({
     required this.profile,
     required this.controller,
+    required this.onEditProfile,
   });
 
   final UserProfile profile;
   final AppController controller;
+  final VoidCallback onEditProfile;
 
   @override
   Widget build(BuildContext context) {
+    final targets = controller.targets;
+
     return StreamBuilder<List<WorkoutSet>>(
       stream: controller.db.watchAllWorkoutSets(),
       builder: (context, workoutSnap) {
@@ -188,27 +220,35 @@ class _ProfileBody extends StatelessWidget {
                     .toList(growable: false);
 
                 final daysUntilCheckIn = profile.daysUntilNextCheckIn(now);
+                final bodyStatSecondary = profile.bodyFatPct != null
+                    ? '${profile.gender} · ${profile.bodyFatPct!.toStringAsFixed(1)}% body fat'
+                    : profile.gender;
 
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(
                     AnjaneyaSpace.lg,
-                    AnjaneyaSpace.md,
                     AnjaneyaSpace.lg,
-                    AnjaneyaSpace.xxl,
+                    AnjaneyaSpace.lg,
+                    AnjaneyaSpace.xxl + 8,
                   ),
                   children: [
-                    // Athlete identity row
+                    // 1. Athlete Identity Hero (boxless)
                     Row(
                       children: [
                         Container(
-                          width: 52,
-                          height: 52,
+                          width: 56,
+                          height: 56,
                           decoration: BoxDecoration(
-                            color: AnjaneyaColors.accentTint,
                             shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                AnjaneyaColors.accent.withValues(alpha: 0.24),
+                                AnjaneyaColors.accent.withValues(alpha: 0.06),
+                              ],
+                            ),
                             border: Border.all(
                               color: AnjaneyaColors.accent
-                                  .withValues(alpha: 0.55),
+                                  .withValues(alpha: 0.45),
                             ),
                           ),
                           alignment: Alignment.center,
@@ -216,7 +256,7 @@ class _ProfileBody extends StatelessWidget {
                             profile.initials,
                             style: AnjaneyaTypography.heroTitle.copyWith(
                               color: AnjaneyaColors.accent,
-                              fontSize: 18,
+                              fontSize: 19,
                             ),
                           ),
                         ),
@@ -227,192 +267,299 @@ class _ProfileBody extends StatelessWidget {
                             children: [
                               Text(
                                 profile.name,
-                                style: AnjaneyaTypography.heroTitle.copyWith(
+                                style: AnjaneyaTypography.displayTitle.copyWith(
+                                  fontSize: 24,
                                   letterSpacing: 0.3,
                                 ),
                               ),
-                              const SizedBox(height: 3),
+                              const SizedBox(height: 4),
                               Text(
                                 '${profile.goal.label}  ·  ${profile.trainingSplit.label}',
-                                style: AnjaneyaTypography.bodyMuted,
+                                style: AnjaneyaTypography.bodyMuted.copyWith(
+                                  color: AnjaneyaColors.textSecondary,
+                                ),
                               ),
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: AnjaneyaSpace.md),
 
-                    // Weekly check-in reminder if due
                     if (controller.isWeeklyCheckInDue) ...[
+                      const SizedBox(height: AnjaneyaSpace.lg),
                       WeeklyCheckInBanner(
                         onLogNow: () => showWeeklyCheckInSheet(context),
                         onSnooze: () => controller.snoozeWeeklyReminderToday(),
                       ),
-                      const SizedBox(height: AnjaneyaSpace.md),
                     ],
 
-                    // Streak & Lifetime Growth Row
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AnjaneyaSpace.md,
-                        vertical: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AnjaneyaColors.surface,
-                        borderRadius: BorderRadius.circular(AnjaneyaRadius.md),
-                        border: Border.all(color: AnjaneyaColors.hairline),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _GrowthMetric(
-                              label: 'STREAK',
-                              value: '${streaks.currentStreak}d',
-                              accentColor: AnjaneyaColors.heatmapGreen4,
-                            ),
+                    // 2. Editorial Streak & Lifetime Growth Hero (zero box, zero dividers)
+                    const SizedBox(height: AnjaneyaSpace.xxl),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(
+                                    '${streaks.currentStreak}',
+                                    style: AnjaneyaTypography.displayTitle
+                                        .copyWith(
+                                      fontSize: 42,
+                                      height: 1.0,
+                                      letterSpacing: -0.5,
+                                      color: AnjaneyaColors.heatmapGreen4,
+                                      fontFeatures: AnjaneyaTypography.tabular,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    streaks.currentStreak == 1 ? 'day' : 'days',
+                                    style: AnjaneyaTypography.bodyMuted
+                                        .copyWith(
+                                      fontSize: 13.5,
+                                      color: AnjaneyaColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'CURRENT STREAK',
+                                style: AnjaneyaTypography.microLabel,
+                              ),
+                            ],
                           ),
-                          const _VerticalHairline(),
-                          Expanded(
-                            child: _GrowthMetric(
-                              label: 'BEST',
-                              value: '${streaks.longestStreak}d',
-                              accentColor: AnjaneyaColors.accent,
-                            ),
+                        ),
+                        Expanded(
+                          flex: 3,
+                          child: _EditorialStatColumn(
+                            label: 'BEST',
+                            value: '${streaks.longestStreak}d',
+                            valueColor: AnjaneyaColors.accent,
                           ),
-                          const _VerticalHairline(),
-                          Expanded(
-                            child: _GrowthMetric(
-                              label: 'LIFETIME VOL',
-                              value:
-                                  '${AnjaneyaFormatters.wholeWithCommas(lifetimeVolumeKg)} kg',
-                            ),
+                        ),
+                        Expanded(
+                          flex: 4,
+                          child: _EditorialStatColumn(
+                            label: 'LIFETIME VOL',
+                            value:
+                                '${AnjaneyaFormatters.wholeWithCommas(lifetimeVolumeKg)} kg',
+                            alignEnd: true,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: AnjaneyaSpace.md),
 
-                    // GitHub-style Combined Activity Heatmap
+                    // 3. Open-Canvas GitHub Activity Heatmap
+                    const SizedBox(height: 36),
                     ActivityHeatmapCard(
                       cells: heatmapCells,
                       streaks: streaks,
                     ),
-                    const SizedBox(height: AnjaneyaSpace.md),
 
-                    // Weight Progression Line Chart
+                    // 4. Open-Canvas Weight Progression Curve
+                    const SizedBox(height: 36),
                     WeightProgressionCard(
                       checkIns: checkIns,
                       currentWeightKg: profile.currentWeightKg,
                       targetWeightKg: profile.targetWeightKg,
                       onLogWeight: () => showWeeklyCheckInSheet(context),
                     ),
-                    const SizedBox(height: AnjaneyaSpace.lg),
 
-                    // Minimal hairline-separated Profile Details
+                    // 5. Daily Targets (part of User Profile, open typographic strip)
+                    const SizedBox(height: 36),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'DAILY TARGETS',
+                            style: AnjaneyaTypography.microLabel,
+                          ),
+                        ),
+                        InkWell(
+                          onTap: onEditProfile,
+                          borderRadius:
+                              BorderRadius.circular(AnjaneyaRadius.pill),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              'Edit',
+                              style: AnjaneyaTypography.microLabel.copyWith(
+                                color: AnjaneyaColors.accent,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AnjaneyaSpace.md),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _MacroTargetColumn(
+                            value: AnjaneyaFormatters.wholeWithCommas(
+                              targets.kcal,
+                            ),
+                            unit: 'kcal',
+                            label: 'CALORIES',
+                            highlight: true,
+                          ),
+                        ),
+                        Expanded(
+                          child: _MacroTargetColumn(
+                            value: '${targets.proteinG.round()}',
+                            unit: 'g',
+                            label: 'PROTEIN',
+                          ),
+                        ),
+                        Expanded(
+                          child: _MacroTargetColumn(
+                            value: '${targets.carbsG.round()}',
+                            unit: 'g',
+                            label: 'CARBS',
+                          ),
+                        ),
+                        Expanded(
+                          child: _MacroTargetColumn(
+                            value: '${targets.fatG.round()}',
+                            unit: 'g',
+                            label: 'FAT',
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    // 6. Athlete Details — 2-Column Editorial Grid (zero divider lines)
+                    const SizedBox(height: 36),
                     const Text(
                       'ATHLETE DETAILS',
                       style: AnjaneyaTypography.microLabel,
                     ),
-                    const SizedBox(height: AnjaneyaSpace.xs),
-                    _DetailRow(
-                      label: 'Body Stats',
-                      value:
-                          '${profile.age} yrs · ${profile.gender} · ${profile.heightCm.round()} cm',
+                    const SizedBox(height: AnjaneyaSpace.md),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _EditorialDetailCell(
+                            label: 'EXPERIENCE',
+                            primary: profile.experienceLevel.label,
+                            secondary: profile.activityLevel.label,
+                          ),
+                        ),
+                        const SizedBox(width: AnjaneyaSpace.lg),
+                        Expanded(
+                          child: _EditorialDetailCell(
+                            label: 'REST DAYS',
+                            primary: restDayLabels.isEmpty
+                                ? 'None'
+                                : restDayLabels.join(', '),
+                            primaryColor: restDayLabels.isEmpty
+                                ? null
+                                : AnjaneyaColors.heatmapRestDay,
+                            secondary: restDayLabels.isEmpty
+                                ? 'All days tracked'
+                                : 'Protected in streak',
+                          ),
+                        ),
+                      ],
                     ),
-                    const Divider(height: 1, color: AnjaneyaColors.hairline),
-                    _DetailRow(
-                      label: 'BMI',
-                      value:
-                          '${profile.bmi.toStringAsFixed(1)} · ${profile.bmiCategory}',
+                    const SizedBox(height: AnjaneyaSpace.lg),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _EditorialDetailCell(
+                            label: 'BODY STATS',
+                            primary:
+                                '${profile.heightCm.round()} cm · ${profile.age} yrs',
+                            secondary: bodyStatSecondary,
+                          ),
+                        ),
+                        const SizedBox(width: AnjaneyaSpace.lg),
+                        Expanded(
+                          child: _EditorialDetailCell(
+                            label: 'BMI',
+                            primary: profile.bmi.toStringAsFixed(1),
+                            secondary: profile.bmiCategory,
+                          ),
+                        ),
+                      ],
                     ),
-                    if (profile.bodyFatPct != null) ...[
-                      const Divider(height: 1, color: AnjaneyaColors.hairline),
-                      _DetailRow(
-                        label: 'Body Fat',
-                        value: '${profile.bodyFatPct!.toStringAsFixed(1)}%',
-                      ),
-                    ],
-                    const Divider(height: 1, color: AnjaneyaColors.hairline),
-                    _DetailRow(
-                      label: 'Experience',
-                      value:
-                          '${profile.experienceLevel.label} · ${profile.activityLevel.label}',
-                    ),
-                    const Divider(height: 1, color: AnjaneyaColors.hairline),
-                    _DetailRow(
-                      label: 'Designated Rest Days',
-                      value: restDayLabels.isEmpty
-                          ? 'None'
-                          : restDayLabels.join(', '),
-                      valueColor: restDayLabels.isEmpty
-                          ? null
-                          : AnjaneyaColors.heatmapRestDay,
-                    ),
-                    const Divider(height: 1, color: AnjaneyaColors.hairline),
-                    _DetailRow(
-                      label: 'Next Weekly Check-In',
-                      value: daysUntilCheckIn == 0
+                    const SizedBox(height: AnjaneyaSpace.lg),
+                    _EditorialDetailCell(
+                      label: 'NEXT WEEKLY CHECK-IN',
+                      primary: daysUntilCheckIn == 0
                           ? 'Due today'
                           : 'In $daysUntilCheckIn ${daysUntilCheckIn == 1 ? 'day' : 'days'}',
-                      valueColor: daysUntilCheckIn == 0
+                      primaryColor: daysUntilCheckIn == 0
                           ? AnjaneyaColors.accent
                           : null,
+                      secondary: 'Every 7 days from ${profile.signupDate}',
                     ),
 
-                    // Recent Weight Check-Ins (last 5)
+                    // 7. Recent Weight Check-Ins (dot timeline, zero horizontal lines)
                     if (checkIns.isNotEmpty) ...[
-                      const SizedBox(height: AnjaneyaSpace.lg),
+                      const SizedBox(height: 36),
                       const Text(
                         'RECENT CHECK-INS',
                         style: AnjaneyaTypography.microLabel,
                       ),
-                      const SizedBox(height: AnjaneyaSpace.xs),
+                      const SizedBox(height: AnjaneyaSpace.md),
                       ...checkIns.reversed.take(5).map((c) {
                         final bfText = c.bodyFatPct != null
                             ? ' · ${c.bodyFatPct!.toStringAsFixed(1)}% BF'
                             : '';
-                        return Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 11),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          c.loggedDate,
-                                          style: AnjaneyaTypography.body
-                                              .copyWith(
-                                            fontFeatures:
-                                                AnjaneyaTypography.tabular,
-                                          ),
-                                        ),
-                                        if (c.note != null &&
-                                            c.note!.isNotEmpty)
-                                          Text(
-                                            c.note!,
-                                            style: AnjaneyaTypography.bodyMuted
-                                                .copyWith(fontSize: 12),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                  Text(
-                                    '${c.weightKg.toStringAsFixed(1)} kg$bfText',
-                                    style: AnjaneyaTypography.metricValue,
-                                  ),
-                                ],
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: const BoxDecoration(
+                                  color: AnjaneyaColors.accent,
+                                  shape: BoxShape.circle,
+                                ),
                               ),
-                            ),
-                            const Divider(
-                              height: 1,
-                              color: AnjaneyaColors.hairline,
-                            ),
-                          ],
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      c.loggedDate,
+                                      style: AnjaneyaTypography.body.copyWith(
+                                        fontFeatures:
+                                            AnjaneyaTypography.tabular,
+                                      ),
+                                    ),
+                                    if (c.note != null && c.note!.isNotEmpty)
+                                      Text(
+                                        c.note!,
+                                        style: AnjaneyaTypography.bodyMuted
+                                            .copyWith(fontSize: 12),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                '${c.weightKg.toStringAsFixed(1)} kg$bfText',
+                                style: AnjaneyaTypography.metricValue,
+                              ),
+                            ],
+                          ),
                         );
                       }),
                     ],
@@ -427,31 +574,38 @@ class _ProfileBody extends StatelessWidget {
   }
 }
 
-class _GrowthMetric extends StatelessWidget {
-  const _GrowthMetric({
+class _EditorialStatColumn extends StatelessWidget {
+  const _EditorialStatColumn({
     required this.label,
     required this.value,
-    this.accentColor,
+    this.valueColor,
+    this.alignEnd = false,
   });
 
   final String label;
   final String value;
-  final Color? accentColor;
+  final Color? valueColor;
+  final bool alignEnd;
 
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment:
+          alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       children: [
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AnjaneyaTypography.metricLarge.copyWith(
-            fontSize: 18,
-            color: accentColor ?? AnjaneyaColors.textPrimary,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: alignEnd ? Alignment.centerRight : Alignment.centerLeft,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: AnjaneyaTypography.metricLarge.copyWith(
+              fontSize: 19,
+              color: valueColor ?? AnjaneyaColors.textPrimary,
+            ),
           ),
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: 6),
         Text(
           label,
           style: AnjaneyaTypography.microLabel.copyWith(fontSize: 9.5),
@@ -461,58 +615,98 @@ class _GrowthMetric extends StatelessWidget {
   }
 }
 
-class _VerticalHairline extends StatelessWidget {
-  const _VerticalHairline();
+class _MacroTargetColumn extends StatelessWidget {
+  const _MacroTargetColumn({
+    required this.value,
+    required this.unit,
+    required this.label,
+    this.highlight = false,
+  });
+
+  final String value;
+  final String unit;
+  final String label;
+  final bool highlight;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 30,
-      color: AnjaneyaColors.hairline,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                value,
+                style: AnjaneyaTypography.metricLarge.copyWith(
+                  fontSize: 18,
+                  color: highlight
+                      ? AnjaneyaColors.accent
+                      : AnjaneyaColors.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Text(
+                unit,
+                style: AnjaneyaTypography.bodyMuted.copyWith(fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: AnjaneyaTypography.microLabel.copyWith(fontSize: 9),
+        ),
+      ],
     );
   }
 }
 
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({
+class _EditorialDetailCell extends StatelessWidget {
+  const _EditorialDetailCell({
     required this.label,
-    required this.value,
-    this.valueColor,
+    required this.primary,
+    required this.secondary,
+    this.primaryColor,
   });
 
   final String label;
-  final String value;
-  final Color? valueColor;
+  final String primary;
+  final String secondary;
+  final Color? primaryColor;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: AnjaneyaTypography.bodyMuted.copyWith(
-                fontSize: 13.5,
-                color: AnjaneyaColors.textSecondary,
-              ),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: AnjaneyaTypography.microLabel.copyWith(fontSize: 9.5),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          primary,
+          style: AnjaneyaTypography.body.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: primaryColor ?? AnjaneyaColors.textPrimary,
           ),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: AnjaneyaTypography.body.copyWith(
-                fontWeight: FontWeight.w500,
-                color: valueColor ?? AnjaneyaColors.textPrimary,
-              ),
-            ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          secondary,
+          style: AnjaneyaTypography.bodyMuted.copyWith(
+            fontSize: 12.5,
+            color: AnjaneyaColors.textMuted,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -538,7 +732,7 @@ class _EmptyProfileState extends StatelessWidget {
             const Text('Set Up Your Profile', style: AnjaneyaTypography.heroTitle),
             const SizedBox(height: 6),
             const Text(
-              'Save your gym stats, rest days, and start tracking your streak and weight progression.',
+              'Save your gym stats, daily targets, and rest days to track your streak and weight progression.',
               textAlign: TextAlign.center,
               style: AnjaneyaTypography.bodyMuted,
             ),

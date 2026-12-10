@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/database/app_database.dart';
 import '../../core/theme/anjaneya_tokens.dart';
 
-/// Minimal obsidian & burnished-gold weight progression line chart card.
+/// Open-canvas editorial weight progression chart floating directly on obsidian
+/// with zero outer box or gridline separators.
 class WeightProgressionCard extends StatelessWidget {
   const WeightProgressionCard({
     super.key,
@@ -32,114 +33,134 @@ class WeightProgressionCard extends StatelessWidget {
         ? '0.0 kg'
         : '${delta > 0 ? '+' : ''}${delta.toStringAsFixed(1)} kg';
 
-    return Container(
-      padding: const EdgeInsets.all(AnjaneyaSpace.md),
-      decoration: BoxDecoration(
-        color: AnjaneyaColors.surface,
-        borderRadius: BorderRadius.circular(AnjaneyaRadius.md),
-        border: Border.all(color: AnjaneyaColors.hairline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'WEIGHT PROGRESSION',
-                  style: AnjaneyaTypography.microLabel,
-                ),
-              ),
-              InkWell(
-                onTap: onLogWeight,
-                borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.add_rounded,
-                        size: 14,
-                        color: AnjaneyaColors.accent,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Log Weight',
-                        style: AnjaneyaTypography.microLabel.copyWith(
-                          color: AnjaneyaColors.accent,
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AnjaneyaSpace.sm),
-          Row(
-            children: [
-              Expanded(
-                child: _WeightStat(
-                  label: 'CURRENT',
-                  value: '${latestWeight.toStringAsFixed(1)} kg',
-                  highlight: true,
-                ),
-              ),
-              const SizedBox(width: AnjaneyaSpace.sm),
-              Expanded(
-                child: _WeightStat(
-                  label: 'TARGET',
-                  value: '${targetWeightKg.toStringAsFixed(1)} kg',
-                ),
-              ),
-              const SizedBox(width: AnjaneyaSpace.sm),
-              Expanded(
-                child: _WeightStat(
-                  label: 'CHANGE',
-                  value: deltaText,
-                  alignEnd: true,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AnjaneyaSpace.md),
-          SizedBox(
-            height: 112,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: _WeightLinePainter(
-                values: points,
-                targetWeight: targetWeightKg,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'WEIGHT PROGRESSION',
+                style: AnjaneyaTypography.microLabel,
               ),
             ),
-          ),
-          if (checkIns.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  _shortDate(checkIns.first.loggedDate),
-                  style: AnjaneyaTypography.microLabel.copyWith(fontSize: 9.5),
+            InkWell(
+              onTap: onLogWeight,
+              borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
                 ),
-                Text(
-                  '${checkIns.length} ${checkIns.length == 1 ? 'check-in' : 'check-ins'}',
-                  style: AnjaneyaTypography.microLabel.copyWith(fontSize: 9.5),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.add_rounded,
+                      size: 14,
+                      color: AnjaneyaColors.accent,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Log Weight',
+                      style: AnjaneyaTypography.microLabel.copyWith(
+                        color: AnjaneyaColors.accent,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  _shortDate(checkIns.last.loggedDate),
-                  style: AnjaneyaTypography.microLabel.copyWith(fontSize: 9.5),
-                ),
-              ],
+              ),
             ),
           ],
+        ),
+        const SizedBox(height: AnjaneyaSpace.sm),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              flex: 5,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        latestWeight.toStringAsFixed(1),
+                        style: AnjaneyaTypography.displayTitle.copyWith(
+                          fontSize: 30,
+                          letterSpacing: 0.4,
+                          color: AnjaneyaColors.textPrimary,
+                          fontFeatures: AnjaneyaTypography.tabular,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'kg',
+                    style: AnjaneyaTypography.bodyMuted.copyWith(
+                      fontSize: 13,
+                      color: AnjaneyaColors.accent,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AnjaneyaSpace.sm),
+            Expanded(
+              flex: 3,
+              child: _SubtleWeightStat(
+                label: 'TARGET',
+                value: '${targetWeightKg.toStringAsFixed(1)} kg',
+              ),
+            ),
+            const SizedBox(width: AnjaneyaSpace.sm),
+            Expanded(
+              flex: 3,
+              child: _SubtleWeightStat(
+                label: 'CHANGE',
+                value: deltaText,
+                alignEnd: true,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AnjaneyaSpace.md),
+        SizedBox(
+          height: 118,
+          width: double.infinity,
+          child: CustomPaint(
+            painter: _WeightLinePainter(
+              values: points,
+              targetWeight: targetWeightKg,
+            ),
+          ),
+        ),
+        if (checkIns.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                _shortDate(checkIns.first.loggedDate),
+                style: AnjaneyaTypography.microLabel.copyWith(fontSize: 9.5),
+              ),
+              Text(
+                '${checkIns.length} ${checkIns.length == 1 ? 'check-in' : 'check-ins'}',
+                style: AnjaneyaTypography.microLabel.copyWith(fontSize: 9.5),
+              ),
+              Text(
+                _shortDate(checkIns.last.loggedDate),
+                style: AnjaneyaTypography.microLabel.copyWith(fontSize: 9.5),
+              ),
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 
@@ -166,17 +187,15 @@ class WeightProgressionCard extends StatelessWidget {
   }
 }
 
-class _WeightStat extends StatelessWidget {
-  const _WeightStat({
+class _SubtleWeightStat extends StatelessWidget {
+  const _SubtleWeightStat({
     required this.label,
     required this.value,
-    this.highlight = false,
     this.alignEnd = false,
   });
 
   final String label;
   final String value;
-  final bool highlight;
   final bool alignEnd;
 
   @override
@@ -192,17 +211,15 @@ class _WeightStat extends StatelessWidget {
             value,
             maxLines: 1,
             style: AnjaneyaTypography.metricValue.copyWith(
-              fontSize: highlight ? 17 : 14.5,
-              color: highlight
-                  ? AnjaneyaColors.accent
-                  : AnjaneyaColors.textPrimary,
+              fontSize: 13.5,
+              color: AnjaneyaColors.textSecondary,
             ),
           ),
         ),
         const SizedBox(height: 2),
         Text(
           label,
-          style: AnjaneyaTypography.microLabel.copyWith(fontSize: 9.5),
+          style: AnjaneyaTypography.microLabel.copyWith(fontSize: 9),
         ),
       ],
     );
@@ -222,9 +239,9 @@ class _WeightLinePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (values.isEmpty) return;
 
-    const padTop = 10.0;
+    const padTop = 12.0;
     const padBottom = 10.0;
-    const padH = 6.0;
+    const padH = 4.0;
     final usableW = size.width - padH * 2;
     final usableH = size.height - padTop - padBottom;
 
@@ -235,31 +252,22 @@ class _WeightLinePainter extends CustomPainter {
       maxVal = math.max(maxVal, targetWeight);
     }
     final spread = math.max(2.0, maxVal - minVal);
-    minVal -= spread * 0.15;
-    maxVal += spread * 0.15;
+    minVal -= spread * 0.16;
+    maxVal += spread * 0.16;
 
     double yFor(double v) {
       final norm = ((v - minVal) / (maxVal - minVal)).clamp(0.0, 1.0);
       return padTop + (1.0 - norm) * usableH;
     }
 
-    // Subtle horizontal gridlines
-    final gridPaint = Paint()
-      ..color = AnjaneyaColors.hairline
-      ..strokeWidth = 1;
-    for (final frac in const [0.0, 0.5, 1.0]) {
-      final y = padTop + frac * usableH;
-      canvas.drawLine(Offset(padH, y), Offset(size.width - padH, y), gridPaint);
-    }
-
-    // Target weight dashed reference line
+    // Whisper-subtle dashed target weight reference line
     if (targetWeight > 0) {
       final ty = yFor(targetWeight);
       final dashPaint = Paint()
-        ..color = AnjaneyaColors.accent.withValues(alpha: 0.35)
+        ..color = AnjaneyaColors.accent.withValues(alpha: 0.28)
         ..strokeWidth = 1;
       const dashW = 5.0;
-      const gapW = 4.0;
+      const gapW = 5.0;
       var x = padH;
       while (x < size.width - padH) {
         final endX = math.min(x + dashW, size.width - padH);
@@ -288,7 +296,7 @@ class _WeightLinePainter extends CustomPainter {
       linePath.cubicTo(midX, p0.dy, midX, p1.dy, p1.dx, p1.dy);
     }
 
-    // Soft gold gradient fill under curve
+    // Atmospheric burnished-gold fade straight into obsidian background
     final fillPath = Path.from(linePath)
       ..lineTo(pts.last.dx, size.height - padBottom)
       ..lineTo(pts.first.dx, size.height - padBottom)
@@ -299,31 +307,40 @@ class _WeightLinePainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          AnjaneyaColors.accent.withValues(alpha: 0.22),
+          AnjaneyaColors.accent.withValues(alpha: 0.24),
           AnjaneyaColors.accent.withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromLTWH(0, padTop, size.width, usableH));
     canvas.drawPath(fillPath, fillPaint);
 
+    // Subtle soft glow stroke behind the crisp gold line
+    final glowPaint = Paint()
+      ..color = AnjaneyaColors.accent.withValues(alpha: 0.24)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6.0
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    canvas.drawPath(linePath, glowPaint);
+
     final strokePaint = Paint()
       ..color = AnjaneyaColors.accent
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
+      ..strokeWidth = 2.1
       ..strokeCap = StrokeCap.round;
     canvas.drawPath(linePath, strokePaint);
 
-    // Subtle node markers
+    // Endpoint luminance dot
     final dotPaint = Paint()..color = AnjaneyaColors.accent;
     final haloPaint = Paint()..color = AnjaneyaColors.background;
     if (values.length == 1) {
       final center = Offset(size.width / 2, pts.first.dy);
-      canvas.drawCircle(center, 5, haloPaint);
-      canvas.drawCircle(center, 3.2, dotPaint);
+      canvas.drawCircle(center, 5.5, haloPaint);
+      canvas.drawCircle(center, 3.4, dotPaint);
     } else {
       for (var i = 0; i < pts.length; i++) {
         final isLast = i == pts.length - 1;
-        canvas.drawCircle(pts[i], isLast ? 5 : 3.2, haloPaint);
-        canvas.drawCircle(pts[i], isLast ? 3.2 : 2.0, dotPaint);
+        canvas.drawCircle(pts[i], isLast ? 5.5 : 3.0, haloPaint);
+        canvas.drawCircle(pts[i], isLast ? 3.4 : 1.9, dotPaint);
       }
     }
   }
