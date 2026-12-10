@@ -14,71 +14,7 @@ import '../staples/staples_screen.dart';
 import '../timer/rest_timer_controller.dart';
 import '../workouts/workouts_screen.dart';
 
-/// Light-force horizontal page physics so a gentle thumb flick glides smoothly
-/// between Home, Workouts, Meals, and Staples.
-class _LightSwipePagePhysics extends PageScrollPhysics {
-  const _LightSwipePagePhysics({super.parent});
-
-  @override
-  _LightSwipePagePhysics applyTo(ScrollPhysics? ancestor) {
-    return _LightSwipePagePhysics(parent: buildParent(ancestor));
-  }
-
-  @override
-  double get minFlingVelocity => 45.0;
-
-  @override
-  double get minFlingDistance => 6.0;
-
-  @override
-  double? get dragStartDistanceMotionThreshold => 6.0;
-
-  @override
-  SpringDescription get spring => const SpringDescription(
-        mass: 50,
-        stiffness: 140,
-        damping: 1.0,
-      );
-
-  @override
-  Simulation? createBallisticSimulation(
-    ScrollMetrics position,
-    double velocity,
-  ) {
-    if ((velocity <= 0.0 && position.pixels <= position.minScrollExtent) ||
-        (velocity >= 0.0 && position.pixels >= position.maxScrollExtent)) {
-      return super.createBallisticSimulation(position, velocity);
-    }
-
-    final viewport = position.viewportDimension;
-    if (viewport <= 0) return super.createBallisticSimulation(position, velocity);
-
-    final currentPage = position.pixels / viewport;
-    double targetPage;
-    if (velocity.abs() >= minFlingVelocity) {
-      targetPage = velocity > 0
-          ? currentPage.floorToDouble() + 1.0
-          : currentPage.ceilToDouble() - 1.0;
-    } else {
-      targetPage = currentPage.roundToDouble();
-    }
-
-    final maxPage = (position.maxScrollExtent / viewport).roundToDouble();
-    targetPage = targetPage.clamp(0.0, maxPage);
-    final targetPixels = targetPage * viewport;
-
-    if ((targetPixels - position.pixels).abs() < 0.5) return null;
-    return ScrollSpringSimulation(
-      spring,
-      position.pixels,
-      targetPixels,
-      velocity,
-      tolerance: toleranceFor(position),
-    );
-  }
-}
-
-/// Root navigation shell with light-force horizontal swipe navigation and a
+/// Root navigation shell with standard horizontal swipe navigation and a
 /// frosted liquid-glass floating capsule dock:
 /// `Home` · `Workouts` · centered burnished-gold `LOG` Mic puck · `Meals` · `Staples`.
 class AnjaneyaShell extends StatefulWidget {
@@ -188,7 +124,7 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
               children: [
                 PageView(
                   controller: _pageController,
-                  physics: const _LightSwipePagePhysics(),
+                  physics: const PageScrollPhysics(),
                   onPageChanged: (index) {
                     if (!_isAnimatingTab) {
                       controller.setActiveTab(index);
