@@ -45,6 +45,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   late final TextEditingController _weightCtrl;
   late final TextEditingController _targetWeightCtrl;
   late final TextEditingController _bodyFatCtrl;
+  late final TextEditingController _kcalCtrl;
+  late final TextEditingController _proteinCtrl;
+  late final TextEditingController _carbsCtrl;
+  late final TextEditingController _fatCtrl;
 
   late String _gender;
   late FitnessGoal _goal;
@@ -52,7 +56,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   late ActivityLevel _activity;
   late TrainingSplit _split;
   late Set<int> _restDays;
-  late bool _applySuggestedTargets;
+  bool _targetsInitializedFromController = false;
+  bool _targetsManuallyEdited = false;
 
   @override
   void initState() {
@@ -72,6 +77,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     _bodyFatCtrl = TextEditingController(
       text: p?.bodyFatPct != null ? _fmtNum(p!.bodyFatPct!) : '',
     );
+    _kcalCtrl = TextEditingController(text: '2200');
+    _proteinCtrl = TextEditingController(text: '150');
+    _carbsCtrl = TextEditingController(text: '260');
+    _fatCtrl = TextEditingController(text: '75');
 
     _gender = p?.gender ?? 'Male';
     _goal = p?.goal ?? FitnessGoal.muscleGain;
@@ -79,7 +88,51 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     _activity = p?.activityLevel ?? ActivityLevel.moderate;
     _split = p?.trainingSplit ?? TrainingSplit.ppl;
     _restDays = p != null ? {...p.restDays} : {DateTime.sunday};
-    _applySuggestedTargets = !widget.isEditing;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_targetsInitializedFromController) {
+      _targetsInitializedFromController = true;
+      if (widget.isEditing) {
+        final t = AppScope.of(context).targets;
+        _kcalCtrl.text = t.kcal.round().toString();
+        _proteinCtrl.text = t.proteinG.round().toString();
+        _carbsCtrl.text = t.carbsG.round().toString();
+        _fatCtrl.text = t.fatG.round().toString();
+        _targetsManuallyEdited = true;
+      }
+    }
+  }
+
+  void _applySuggestedTargetsToFields() {
+    final weight = double.tryParse(_weightCtrl.text.trim()) ?? 72.0;
+    final height = double.tryParse(_heightCtrl.text.trim()) ?? 175.0;
+    final age = int.tryParse(_ageCtrl.text.trim()) ?? 24;
+    final draft = UserProfile(
+      name: _nameCtrl.text.trim(),
+      age: age,
+      gender: _gender,
+      heightCm: height,
+      currentWeightKg: weight,
+      targetWeightKg: weight,
+      goal: _goal,
+      activityLevel: _activity,
+      experienceLevel: _experience,
+      trainingSplit: _split,
+      restDays: _restDays,
+      signupDate: '2026-01-01',
+      lastCheckInDate: '2026-01-01',
+    );
+    final kcal = draft.suggestedDailyKcal;
+    final protein = draft.suggestedDailyProteinG;
+    final fat = ((kcal * 0.25) / 9).round();
+    final carbs = (((kcal - (protein * 4) - (fat * 9)) / 4).clamp(60, 600)).round();
+    _kcalCtrl.text = '$kcal';
+    _proteinCtrl.text = '$protein';
+    _carbsCtrl.text = '$carbs';
+    _fatCtrl.text = '$fat';
   }
 
   String _fmtNum(double v) =>
@@ -93,6 +146,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     _weightCtrl.dispose();
     _targetWeightCtrl.dispose();
     _bodyFatCtrl.dispose();
+    _kcalCtrl.dispose();
+    _proteinCtrl.dispose();
+    _carbsCtrl.dispose();
+    _fatCtrl.dispose();
     super.dispose();
   }
 
@@ -159,10 +216,39 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     );
   }
 
+  bool _validateStep1() {
+    final kcal = double.tryParse(_kcalCtrl.text.trim());
+    final protein = double.tryParse(_proteinCtrl.text.trim());
+    final carbs = double.tryParse(_carbsCtrl.text.trim());
+    final fat = double.tryParse(_fatCtrl.text.trim());
+    if (kcal == null || kcal < 800 || kcal > 8000) {
+      setState(() => _validationError = 'Enter a valid daily calorie target.');
+      return false;
+    }
+    if (protein == null || protein < 20 || protein > 500) {
+      setState(() => _validationError = 'Enter a valid daily protein target.');
+      return false;
+    }
+    if (carbs == null || carbs < 10 || carbs > 1000) {
+      setState(() => _validationError = 'Enter a valid daily carbs target.');
+      return false;
+    }
+    if (fat == null || fat < 10 || fat > 300) {
+      setState(() => _validationError = 'Enter a valid daily fat target.');
+      return false;
+    }
+    setState(() => _validationError = null);
+    return true;
+  }
+
   Future<void> _submit() async {
     if (_saving) return;
     if (!_validateStep0()) {
       setState(() => _step = 0);
+      return;
+    }
+    if (!_validateStep1()) {
+      setState(() => _step = 1);
       return;
     }
 
@@ -173,7 +259,15 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       await controller.saveUserProfile(
         profile,
         logInitialCheckIn: !widget.isEditing,
-        applySuggestedTargets: _applySuggestedTargets,
+        applySuggestedTargets: false,
+      );
+      await controller.updateNutritionTargets(
+        NutritionTargets(
+          kcal: double.parse(_kcalCtrl.text.trim()),
+          proteinG: double.parse(_proteinCtrl.text.trim()),
+          carbsG: double.parse(_carbsCtrl.text.trim()),
+          fatG: double.parse(_fatCtrl.text.trim()),
+        ),
       );
       if (!mounted) return;
       if (widget.onCompleted != null) {
@@ -187,7 +281,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   }
 
   void _handleNext() {
-    if (_step == 0 && !_validateStep0()) return;
+    if (_step == 0) {
+      if (!_validateStep0()) return;
+      if (!_targetsManuallyEdited) {
+        _applySuggestedTargetsToFields();
+      }
+    } else if (_step == 1) {
+      if (!_validateStep1()) return;
+    }
     if (_step < 2) {
       setState(() {
         _validationError = null;
@@ -520,7 +621,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             return _SelectPill(
               label: g.label,
               selected: _goal == g,
-              onTap: () => setState(() => _goal = g),
+              onTap: () => setState(() {
+                _goal = g;
+                if (!_targetsManuallyEdited) _applySuggestedTargetsToFields();
+              }),
             );
           }).toList(growable: false),
         ),
@@ -562,49 +666,115 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             return _SelectPill(
               label: act.label,
               selected: _activity == act,
-              onTap: () => setState(() => _activity = act),
+              onTap: () => setState(() {
+                _activity = act;
+                if (!_targetsManuallyEdited) _applySuggestedTargetsToFields();
+              }),
             );
           }).toList(growable: false),
         ),
-        const SizedBox(height: AnjaneyaSpace.lg),
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AnjaneyaSpace.md,
-            vertical: 10,
-          ),
-          decoration: BoxDecoration(
-            color: AnjaneyaColors.surface,
-            borderRadius: BorderRadius.circular(AnjaneyaRadius.md),
-            border: Border.all(color: AnjaneyaColors.hairline),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Sync daily macro targets',
-                      style: AnjaneyaTypography.body.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Auto-set calories & protein from your goal and body stats.',
-                      style: AnjaneyaTypography.bodyMuted.copyWith(fontSize: 12),
-                    ),
-                  ],
+        const SizedBox(height: AnjaneyaSpace.xl),
+        Row(
+          children: [
+            const Expanded(child: _FieldLabel('DAILY NUTRITION TARGETS')),
+            InkWell(
+              borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
+              onTap: () => setState(() {
+                _targetsManuallyEdited = false;
+                _applySuggestedTargetsToFields();
+              }),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Text(
+                  'Auto-fill',
+                  style: AnjaneyaTypography.microLabel.copyWith(
+                    color: AnjaneyaColors.accent,
+                    letterSpacing: 0.6,
+                  ),
                 ),
               ),
-              Switch.adaptive(
-                value: _applySuggestedTargets,
-                activeThumbColor: AnjaneyaColors.accent,
-                activeTrackColor: AnjaneyaColors.accentTint,
-                onChanged: (v) => setState(() => _applySuggestedTargets = v),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _FieldLabel('CALORIES'),
+                  const SizedBox(height: 6),
+                  TextField(
+                    key: const Key('profile_target_kcal_field'),
+                    controller: _kcalCtrl,
+                    keyboardType: TextInputType.number,
+                    style: AnjaneyaTypography.metricValue,
+                    onChanged: (_) => _targetsManuallyEdited = true,
+                    decoration: const InputDecoration(suffixText: 'kcal'),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: AnjaneyaSpace.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _FieldLabel('PROTEIN'),
+                  const SizedBox(height: 6),
+                  TextField(
+                    key: const Key('profile_target_protein_field'),
+                    controller: _proteinCtrl,
+                    keyboardType: TextInputType.number,
+                    style: AnjaneyaTypography.metricValue,
+                    onChanged: (_) => _targetsManuallyEdited = true,
+                    decoration: const InputDecoration(suffixText: 'g'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AnjaneyaSpace.sm),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _FieldLabel('CARBS'),
+                  const SizedBox(height: 6),
+                  TextField(
+                    key: const Key('profile_target_carbs_field'),
+                    controller: _carbsCtrl,
+                    keyboardType: TextInputType.number,
+                    style: AnjaneyaTypography.metricValue,
+                    onChanged: (_) => _targetsManuallyEdited = true,
+                    decoration: const InputDecoration(suffixText: 'g'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AnjaneyaSpace.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _FieldLabel('FAT'),
+                  const SizedBox(height: 6),
+                  TextField(
+                    key: const Key('profile_target_fat_field'),
+                    controller: _fatCtrl,
+                    keyboardType: TextInputType.number,
+                    style: AnjaneyaTypography.metricValue,
+                    onChanged: (_) => _targetsManuallyEdited = true,
+                    decoration: const InputDecoration(suffixText: 'g'),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ],
     );
