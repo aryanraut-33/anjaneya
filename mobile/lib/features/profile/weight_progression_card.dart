@@ -83,21 +83,27 @@ class WeightProgressionCard extends StatelessWidget {
           const SizedBox(height: AnjaneyaSpace.sm),
           Row(
             children: [
-              _WeightStat(
-                label: 'CURRENT',
-                value: '${latestWeight.toStringAsFixed(1)} kg',
-                highlight: true,
+              Expanded(
+                child: _WeightStat(
+                  label: 'CURRENT',
+                  value: '${latestWeight.toStringAsFixed(1)} kg',
+                  highlight: true,
+                ),
               ),
-              const SizedBox(width: AnjaneyaSpace.lg),
-              _WeightStat(
-                label: 'TARGET',
-                value: '${targetWeightKg.toStringAsFixed(1)} kg',
+              const SizedBox(width: AnjaneyaSpace.sm),
+              Expanded(
+                child: _WeightStat(
+                  label: 'TARGET',
+                  value: '${targetWeightKg.toStringAsFixed(1)} kg',
+                ),
               ),
-              const Spacer(),
-              _WeightStat(
-                label: 'CHANGE',
-                value: deltaText,
-                alignEnd: true,
+              const SizedBox(width: AnjaneyaSpace.sm),
+              Expanded(
+                child: _WeightStat(
+                  label: 'CHANGE',
+                  value: deltaText,
+                  alignEnd: true,
+                ),
               ),
             ],
           ),
@@ -179,13 +185,18 @@ class _WeightStat extends StatelessWidget {
       crossAxisAlignment:
           alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       children: [
-        Text(
-          value,
-          style: AnjaneyaTypography.metricValue.copyWith(
-            fontSize: highlight ? 17 : 14.5,
-            color: highlight
-                ? AnjaneyaColors.accent
-                : AnjaneyaColors.textPrimary,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: alignEnd ? Alignment.centerRight : Alignment.centerLeft,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: AnjaneyaTypography.metricValue.copyWith(
+              fontSize: highlight ? 17 : 14.5,
+              color: highlight
+                  ? AnjaneyaColors.accent
+                  : AnjaneyaColors.textPrimary,
+            ),
           ),
         ),
         const SizedBox(height: 2),
