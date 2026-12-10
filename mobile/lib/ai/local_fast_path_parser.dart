@@ -431,11 +431,20 @@ class LocalFastPathParser {
     if (tokens.isNotEmpty && _mealSlotTokens.contains(tokens.first)) {
       mealSlot = tokens.first == 'snack' ? 'snacks' : tokens.first;
       remainder = tokens.skip(1).join(' ').trim();
+    } else {
+      final trailingSlot = RegExp(
+        r'\s+(?:for|in|at)\s+(breakfast|lunch|snacks?|dinner)$',
+      ).firstMatch(remainder);
+      if (trailingSlot != null) {
+        final slot = trailingSlot.group(1)!;
+        mealSlot = slot == 'snack' ? 'snacks' : slot;
+        remainder = remainder.substring(0, trailingSlot.start).trim();
+      }
     }
 
     // Strip polite filler prefixes like "for", "had", "ate"
     remainder = remainder
-        .replaceFirst(RegExp(r'^(for|had|ate|drank|i\s+had)\s+'), '')
+        .replaceFirst(RegExp(r'^(?:i\s+)?(?:for|had|ate|drank|took)\s+'), '')
         .trim();
     if (remainder.isEmpty) return null;
 
@@ -448,16 +457,33 @@ class LocalFastPathParser {
       multiplier = double.tryParse(multMatch.group(1)!) ?? 1.0;
     }
 
+    String stripArticle(String s) =>
+        s.replaceFirst(RegExp(r'^(?:my|the|a|an)\s+'), '').trim();
+
     for (final staple in staples) {
       final trigger = staple.triggerPhrase.trim().toLowerCase();
-      if (trigger.isEmpty) continue;
-      if (remainder == trigger ||
-          candidatePhrase == trigger ||
-          candidatePhrase == '${trigger}s') {
-        final effectiveMult = remainder == trigger ? 1.0 : multiplier;
+      final canonical = staple.canonicalName.trim().toLowerCase();
+      if (trigger.isEmpty && canonical.isEmpty) continue;
+
+      final keys = {
+        if (trigger.isNotEmpty) trigger,
+        if (trigger.isNotEmpty) stripArticle(trigger),
+        if (canonical.isNotEmpty) canonical,
+        if (canonical.isNotEmpty) stripArticle(canonical),
+      };
+
+      final remBare = stripArticle(remainder);
+      final candBare = stripArticle(candidatePhrase);
+      final exactHit = keys.contains(remainder) || keys.contains(remBare);
+      final multHit = keys.contains(candidatePhrase) ||
+          keys.contains(candBare) ||
+          keys.any((k) => candidatePhrase == '${k}s' || candBare == '${k}s');
+
+      if (exactHit || multHit) {
+        final effectiveMult = exactHit ? 1.0 : multiplier;
         final qtyLabel = effectiveMult == 1.0
-            ? staple.defaultQuantity
-            : '${effectiveMult == effectiveMult.roundToDouble() ? effectiveMult.toStringAsFixed(0) : effectiveMult.toStringAsFixed(1)} × ${staple.defaultQuantity}';
+            ? '1 serving'
+            : '${effectiveMult == effectiveMult.roundToDouble() ? effectiveMult.toStringAsFixed(0) : effectiveMult.toStringAsFixed(1)} × 1 serving';
 
         return ParsedLogEntry(
           type: 'diet',

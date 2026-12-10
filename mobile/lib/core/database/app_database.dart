@@ -646,7 +646,7 @@ class AppDatabase extends _$AppDatabase {
           (r) => PersonalStaple(
             triggerPhrase: r.triggerPhrase,
             definitionText:
-                '${r.canonicalName} (${r.defaultQuantity}): '
+                '${r.canonicalName} (1 serving): '
                 '${r.kcal.toStringAsFixed(0)} kcal, '
                 '${r.proteinG.toStringAsFixed(1)}g P, '
                 '${r.carbsG.toStringAsFixed(1)}g C, '
