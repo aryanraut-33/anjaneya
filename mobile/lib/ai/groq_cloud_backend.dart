@@ -6,13 +6,17 @@ import 'gemma_engine_service.dart';
 import 'llm_response_parser.dart';
 
 /// BYOK Cloud LLM backend using Groq's OpenAI-compatible Chat Completions API
-/// (`llama-3.3-70b-versatile` primary, `llama-3.1-8b-instant` fallback) with
-/// strict JSON object output mode for fast meal macro extraction.
+/// with automatic production fallback and live `/models` discovery on 404.
 class GroqCloudLlmBackend implements LocalLlmBackend {
   GroqCloudLlmBackend({
     required this.apiKeyProvider,
     this.modelId = 'llama-3.3-70b-versatile',
-    this.fallbackModelIds = const ['llama-3.1-8b-instant'],
+    this.fallbackModelIds = const [
+      'openai/gpt-oss-20b',
+      'meta-llama/llama-4-scout-17b-16e-instruct',
+      'qwen/qwen3-32b',
+      'llama-3.1-8b-instant',
+    ],
     this.endpointUri,
     this.timeout = const Duration(seconds: 15),
     HttpClient? httpClient,
@@ -24,6 +28,8 @@ class GroqCloudLlmBackend implements LocalLlmBackend {
   final Uri? endpointUri;
   final Duration timeout;
   final HttpClient _httpClient;
+
+  String? _cachedWorkingModelId;
 
   static final Uri _defaultEndpoint =
       Uri.parse('https://api.groq.com/openai/v1/chat/completions');
@@ -49,13 +55,14 @@ class GroqCloudLlmBackend implements LocalLlmBackend {
     }
 
     final effectiveMaxTokens = maxOutputTokens < 600 ? 600 : maxOutputTokens;
-    final candidates = <String>[
+    final candidates = <String>{
+      ?_cachedWorkingModelId,
       modelId,
-      for (final m in fallbackModelIds)
-        if (m != modelId) m,
-    ];
+      ...fallbackModelIds,
+    }.toList();
 
     LlmParseException? lastError;
+    var sawModelNotFound = false;
     for (final activeModel in candidates) {
       final result = await _callModel(
         model: activeModel,
@@ -69,6 +76,12 @@ class GroqCloudLlmBackend implements LocalLlmBackend {
           result.statusCode == 502 ||
           result.statusCode == 503 ||
           result.statusCode == 504) {
+        if (result.statusCode == 404) {
+          sawModelNotFound = true;
+          if (_cachedWorkingModelId == activeModel) {
+            _cachedWorkingModelId = null;
+          }
+        }
         lastError = LlmParseException(
           'Groq Cloud API error (${result.statusCode}): ${result.errorMessage}',
         );
@@ -79,11 +92,81 @@ class GroqCloudLlmBackend implements LocalLlmBackend {
           'Groq Cloud API error (${result.statusCode}): ${result.errorMessage}',
         );
       }
+      _cachedWorkingModelId = activeModel;
       return result.text!;
+    }
+
+    // If all hardcoded candidates returned 404 (account allow-list or Groq
+    // model deprecation), dynamically query `/openai/v1/models` for this key.
+    if (sawModelNotFound) {
+      final discovered = await _discoverChatModels(apiKey);
+      for (final activeModel in discovered) {
+        if (candidates.contains(activeModel)) continue;
+        final result = await _callModel(
+          model: activeModel,
+          apiKey: apiKey,
+          prompt: prompt,
+          maxOutputTokens: effectiveMaxTokens,
+        );
+        if (result.statusCode >= 200 && result.statusCode < 300) {
+          _cachedWorkingModelId = activeModel;
+          return result.text!;
+        }
+        lastError = LlmParseException(
+          'Groq Cloud API error (${result.statusCode}): ${result.errorMessage}',
+        );
+      }
     }
 
     throw lastError ??
         const LlmParseException('Groq Cloud API error: no available model.');
+  }
+
+  Uri _modelsEndpointUri() {
+    final base = endpointUri ?? _defaultEndpoint;
+    final path = base.path;
+    if (path.endsWith('/chat/completions')) {
+      return base.replace(
+        path: '${path.substring(0, path.length - '/chat/completions'.length)}/models',
+      );
+    }
+    return Uri.parse('https://api.groq.com/openai/v1/models');
+  }
+
+  Future<List<String>> _discoverChatModels(String apiKey) async {
+    try {
+      final request =
+          await _httpClient.getUrl(_modelsEndpointUri()).timeout(timeout);
+      request.headers.set('Authorization', 'Bearer $apiKey');
+      final response = await request.close().timeout(timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return const [];
+      }
+      final rawBody =
+          await response.transform(utf8.decoder).join().timeout(timeout);
+      final decoded = jsonDecode(rawBody);
+      if (decoded is! Map || decoded['data'] is! List) return const [];
+      final ids = <String>[];
+      for (final item in decoded['data'] as List) {
+        if (item is! Map) continue;
+        final id = item['id']?.toString().trim() ?? '';
+        if (id.isEmpty) continue;
+        final lower = id.toLowerCase();
+        if (lower.contains('whisper') ||
+            lower.contains('guard') ||
+            lower.contains('tts') ||
+            lower.contains('playai') ||
+            lower.contains('orpheus') ||
+            lower.contains('embed') ||
+            lower.contains('compound')) {
+          continue;
+        }
+        ids.add(id);
+      }
+      return ids;
+    } catch (_) {
+      return const [];
+    }
   }
 
   Future<({int statusCode, String? text, String? errorMessage})> _callModel({
