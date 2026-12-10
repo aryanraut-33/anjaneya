@@ -264,23 +264,18 @@ void main() {
         await tester.tap(find.byKey(const Key('api_prompt_later_button')));
         await tester.pumpAndSettle();
 
-        // Cleaned-up Settings: Gemini + Groq A/B toggle, no Sarvam, no Offline Whisper
+        // Cleaned-up Settings: Groq primary + Gemini optional, no Sarvam, no Offline Whisper
+        expect(controller.aiProviderMode, AiProviderMode.groq);
         expect(find.text('Offline Whisper Fallback'), findsNothing);
         expect(find.text('Sarvam AI Key'), findsNothing);
+        expect(find.text('Active Provider'), findsNothing);
         expect(find.text('Groq API Key (BYOK)'), findsNothing);
-        expect(find.text('Active Provider'), findsOneWidget);
-        expect(find.text('Gemini API Key'), findsOneWidget);
         expect(find.text('Groq API Key'), findsOneWidget);
+        expect(find.text('Gemini API Key (Optional)'), findsOneWidget);
         expect(
           find.text('Whisper v3 Turbo STT + Llama 3.3 Meal LLM'),
           findsNothing,
         );
-
-        // Toggle A/B provider from Gemini -> Groq and verify controller updates
-        expect(controller.aiProviderMode, AiProviderMode.gemini);
-        await tester.tap(find.byKey(const Key('provider_mode_groq')));
-        await tester.pumpAndSettle();
-        expect(controller.aiProviderMode, AiProviderMode.groq);
 
         // Return to Home
         await tester.tap(find.byTooltip('Back'));
@@ -295,12 +290,19 @@ void main() {
 
         expect(find.text('PROFILE'), findsOneWidget);
         expect(find.text('Aryan'), findsOneWidget);
+        // 3-column 75%-centered Streak strip, Activity Heatmap, and Daily Targets visible by default
+        expect(find.byKey(const Key('profile_streak_strip')), findsOneWidget);
+        expect(find.text('STREAK'), findsOneWidget);
+        expect(find.text('BEST'), findsOneWidget);
+        expect(find.text('VOLUME'), findsOneWidget);
         expect(find.text('ACTIVITY HEATMAP'), findsOneWidget);
-        expect(find.text('WEIGHT PROGRESSION'), findsOneWidget);
+        expect(find.text('DAILY TARGETS'), findsOneWidget);
+        expect(find.text('2,550'), findsOneWidget);
+        expect(find.text('165'), findsOneWidget);
 
-        // Scroll down to verify Daily Targets and two-line Experience details
+        // Secondary sections are collapsed drawers by default; tap Athlete Details to expand
         await tester.scrollUntilVisible(
-          find.text('ATHLETE DETAILS'),
+          find.byKey(const Key('drawer_athlete')),
           200,
           scrollable: find.descendant(
             of: find.byType(ListView),
@@ -308,9 +310,8 @@ void main() {
           ).first,
         );
         await tester.pumpAndSettle();
-        expect(find.text('DAILY TARGETS'), findsOneWidget);
-        expect(find.text('2,550'), findsOneWidget);
-        expect(find.text('165'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('drawer_athlete')));
+        await tester.pumpAndSettle();
         expect(find.text('Intermediate'), findsOneWidget);
         expect(find.text('Moderate (3–4x/wk)'), findsOneWidget);
 
