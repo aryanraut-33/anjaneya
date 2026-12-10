@@ -243,15 +243,15 @@ void main() {
         // Walkthrough launches automatically over Home
         expect(find.text('Your Daily Overview'), findsOneWidget);
 
-        // Skip step moves to step 2 (API Keys)
+        // Skip step moves to step 2 (API Key)
         await tester.tap(find.byKey(const Key('walkthrough_skip_step')));
         await tester.pumpAndSettle();
-        expect(find.text('Add Your API Keys'), findsOneWidget);
+        expect(find.text('Add Your API Key'), findsOneWidget);
 
         // Skip tour dismisses walkthrough and opens Settings with API key prompt
         await tester.tap(find.byKey(const Key('walkthrough_skip_tour')));
         await tester.pumpAndSettle();
-        expect(find.text('Add Your API Keys'), findsNothing);
+        expect(find.text('Add Your API Key'), findsNothing);
         expect(controller.hasCompletedWalkthrough, isTrue);
 
         // User is taken to Settings and prompted to set up API keys
@@ -264,15 +264,23 @@ void main() {
         await tester.tap(find.byKey(const Key('api_prompt_later_button')));
         await tester.pumpAndSettle();
 
-        // Cleaned-up Settings: no Offline Whisper Fallback, no BYOK on Groq, no API key subtitles
+        // Cleaned-up Settings: Gemini + Groq A/B toggle, no Sarvam, no Offline Whisper
         expect(find.text('Offline Whisper Fallback'), findsNothing);
+        expect(find.text('Sarvam AI Key'), findsNothing);
         expect(find.text('Groq API Key (BYOK)'), findsNothing);
+        expect(find.text('Active Provider'), findsOneWidget);
+        expect(find.text('Gemini API Key'), findsOneWidget);
         expect(find.text('Groq API Key'), findsOneWidget);
-        expect(find.text('Sarvam AI Key'), findsOneWidget);
         expect(
           find.text('Whisper v3 Turbo STT + Llama 3.3 Meal LLM'),
           findsNothing,
         );
+
+        // Toggle A/B provider from Gemini -> Groq and verify controller updates
+        expect(controller.aiProviderMode, AiProviderMode.gemini);
+        await tester.tap(find.byKey(const Key('provider_mode_groq')));
+        await tester.pumpAndSettle();
+        expect(controller.aiProviderMode, AiProviderMode.groq);
 
         // Return to Home
         await tester.tap(find.byTooltip('Back'));
