@@ -138,7 +138,7 @@ class AppController extends ChangeNotifier {
   String _sarvamApiKey = '';
   String _groqApiKey = '';
   String _cloudApiKey = '';
-  AiProviderMode _aiProviderMode = AiProviderMode.gemini;
+  AiProviderMode _aiProviderMode = AiProviderMode.groq;
   bool _sttLoading = false;
   String? _sttError;
   String _sttModelDir = SttModelConfig.defaultWhisperDir;
@@ -229,10 +229,10 @@ class AppController extends ChangeNotifier {
     }
 
     final savedMode = await db.getPreference(_prefAiProviderMode);
-    if (savedMode == 'groq') {
-      _aiProviderMode = AiProviderMode.groq;
-    } else {
+    if (savedMode == 'gemini') {
       _aiProviderMode = AiProviderMode.gemini;
+    } else {
+      _aiProviderMode = AiProviderMode.groq;
     }
 
     final savedSound = await db.getPreference(_prefTimerSound);

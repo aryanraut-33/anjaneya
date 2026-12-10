@@ -23,27 +23,27 @@ class _ApiKeyGuide {
   final List<String> steps;
 }
 
-const _geminiGuide = _ApiKeyGuide(
-  provider: 'Google Gemini',
-  role: 'Single Key · Voice + Meals',
-  url: 'https://aistudio.google.com/apikey',
-  displayUrl: 'aistudio.google.com/apikey',
-  steps: [
-    'Sign in with Google at aistudio.google.com/apikey.',
-    'Tap Create API Key and copy the generated key.',
-    'Paste it here — powers both Transcribe 1 voice recognition and meal parsing.',
-  ],
-);
-
 const _groqGuide = _ApiKeyGuide(
   provider: 'Groq Cloud',
-  role: 'A/B Test & Backup · Voice + Meals',
+  role: 'Single Key · Voice + Meals',
   url: 'https://console.groq.com/keys',
   displayUrl: 'console.groq.com/keys',
   steps: [
     'Sign in at console.groq.com/keys (free tier available).',
     'Tap Create API Key, name it "Anjaneya", and copy the gsk_... key.',
-    'Paste it here to A/B test or use as automatic fallback.',
+    'Paste it here — powers both voice recognition and custom meal parsing.',
+  ],
+);
+
+const _geminiGuide = _ApiKeyGuide(
+  provider: 'Google Gemini',
+  role: 'Optional Backup',
+  url: 'https://aistudio.google.com/apikey',
+  displayUrl: 'aistudio.google.com/apikey',
+  steps: [
+    'Sign in with Google at aistudio.google.com/apikey.',
+    'Tap Create API Key and copy the generated key.',
+    'Paste it here as an optional fallback if Groq is busy.',
   ],
 );
 
@@ -137,7 +137,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (openGuide == true && context.mounted) {
       await _showApiKeyGuideDialog(
         context,
-        guides: const [_geminiGuide, _groqGuide],
+        guides: const [_groqGuide, _geminiGuide],
         title: 'API Key Setup Guide',
       );
     }
@@ -331,7 +331,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
                   onTap: () => _showApiKeyGuideDialog(
                     context,
-                    guides: const [_geminiGuide, _groqGuide],
+                    guides: const [_groqGuide, _geminiGuide],
                     title: 'API Key Setup Guide',
                   ),
                   child: Padding(
@@ -362,44 +362,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
-            _ProviderModeRow(
-              mode: controller.aiProviderMode,
-              onSelect: controller.setAiProviderMode,
-            ),
-            const _Hairline(),
-            _ActionRow(
-              title: 'Gemini API Key',
-              trailing: _maskApiKey(controller.cloudApiKey),
-              accentTrailing: controller.hasCloudApiKey,
-              dangerTrailing: !controller.hasCloudSttKey,
-              onTap: () => _editApiKeyDialog(
-                context,
-                title: 'Gemini API Key',
-                description:
-                    'Stored locally on this phone only. Powers both Google Transcribe 1 voice recognition and meal parsing.',
-                hintText: 'Paste your Google AI Studio key',
-                currentValue: controller.cloudApiKey,
-                guide: _geminiGuide,
-                onSave: controller.setCloudApiKey,
-              ),
-            ),
-            const _Hairline(),
             _ActionRow(
               title: 'Groq API Key',
               trailing: _maskApiKey(controller.groqApiKey),
               accentTrailing: controller.hasGroqApiKey,
-              dangerTrailing:
-                  controller.aiProviderMode == AiProviderMode.groq &&
-                      !controller.hasGroqApiKey,
+              dangerTrailing: !controller.hasCloudSttKey,
               onTap: () => _editApiKeyDialog(
                 context,
                 title: 'Groq API Key',
                 description:
-                    'Stored locally on this phone only. Powers Groq Whisper voice recognition and meal parsing for A/B testing or fallback.',
+                    'Stored locally on this phone only. Powers both voice recognition and custom meal parsing.',
                 hintText: 'Paste your Groq API key (gsk_...)',
                 currentValue: controller.groqApiKey,
                 guide: _groqGuide,
                 onSave: controller.setGroqApiKey,
+              ),
+            ),
+            const _Hairline(),
+            _ActionRow(
+              title: 'Gemini API Key (Optional)',
+              trailing: _maskApiKey(controller.cloudApiKey),
+              accentTrailing: controller.hasCloudApiKey,
+              onTap: () => _editApiKeyDialog(
+                context,
+                title: 'Gemini API Key',
+                description:
+                    'Stored locally on this phone only. Optional automatic fallback if Groq is unavailable.',
+                hintText: 'Paste your Google AI Studio key',
+                currentValue: controller.cloudApiKey,
+                guide: _geminiGuide,
+                onSave: controller.setCloudApiKey,
               ),
             ),
 
@@ -463,93 +455,6 @@ class _Hairline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Divider(color: AnjaneyaColors.hairline, height: 1);
-  }
-}
-
-class _ProviderModeRow extends StatelessWidget {
-  const _ProviderModeRow({
-    required this.mode,
-    required this.onSelect,
-  });
-
-  final AiProviderMode mode;
-  final ValueChanged<AiProviderMode> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Text('Active Provider', style: AnjaneyaTypography.body),
-          ),
-          Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: AnjaneyaColors.surface,
-              borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
-              border: Border.all(color: AnjaneyaColors.hairline),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _ModeChip(
-                  key: const Key('provider_mode_gemini'),
-                  label: 'Gemini',
-                  selected: mode == AiProviderMode.gemini,
-                  onTap: () => onSelect(AiProviderMode.gemini),
-                ),
-                _ModeChip(
-                  key: const Key('provider_mode_groq'),
-                  label: 'Groq',
-                  selected: mode == AiProviderMode.groq,
-                  onTap: () => onSelect(AiProviderMode.groq),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModeChip extends StatelessWidget {
-  const _ModeChip({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        decoration: BoxDecoration(
-          color: selected ? AnjaneyaColors.accentTint : Colors.transparent,
-          borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
-        ),
-        child: Text(
-          label,
-          style: AnjaneyaTypography.microLabel.copyWith(
-            fontSize: 11,
-            letterSpacing: 0.4,
-            color: selected
-                ? AnjaneyaColors.accent
-                : AnjaneyaColors.textMuted,
-          ),
-        ),
-      ),
-    );
   }
 }
 

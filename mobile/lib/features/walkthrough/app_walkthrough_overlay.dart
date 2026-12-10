@@ -67,7 +67,7 @@ class AppWalkthroughOverlay extends StatefulWidget {
       eyebrow: 'SETUP · SETTINGS',
       title: 'Add Your API Key',
       description:
-          'Tap the gear icon on Home to add your Google Gemini API key — one single key powers both voice transcription and meal macros (with optional Groq backup). All keys stay privately on your phone.',
+          'Tap the gear icon on Home to add your Groq API key — one single key powers both voice transcription and meal macros (with optional Gemini backup). All keys stay privately on your phone.',
       icon: Icons.key_outlined,
       anchorBottom: false,
       actionLabel: 'Open Settings',
