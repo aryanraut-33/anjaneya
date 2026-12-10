@@ -49,14 +49,16 @@ class WorkoutsScreen extends StatelessWidget {
             grouped.putIfAbsent(set.exerciseName, () => []).add(set);
           }
 
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AnjaneyaSpace.lg,
-              AnjaneyaSpace.sm,
-              AnjaneyaSpace.lg,
-              124,
-            ),
+          return Stack(
             children: [
+              ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AnjaneyaSpace.lg,
+                  AnjaneyaSpace.sm,
+                  AnjaneyaSpace.lg,
+                  124,
+                ),
+                children: [
               Row(
                 children: [
                   const Expanded(
@@ -160,8 +162,6 @@ class WorkoutsScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: AnjaneyaSpace.md),
-              MuscleSculpt3dCard(sets: daySets),
               const SizedBox(height: AnjaneyaSpace.xl),
               if (grouped.isEmpty)
                 Column(
@@ -196,6 +196,13 @@ class WorkoutsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AnjaneyaSpace.lg),
                 ],
+                ],
+              ),
+              Positioned(
+                right: AnjaneyaSpace.lg,
+                bottom: 108,
+                child: MuscleSculptFloatingButton(sets: daySets),
+              ),
             ],
           );
         },

@@ -34,30 +34,41 @@ void main() {
     });
   });
 
-  testWidgets('MuscleSculpt3dCard rotates on drag and flips FRONT/BACK',
+  testWidgets('MuscleSculptFloatingButton opens blurred 65% modal and flips FRONT/BACK',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: Padding(
-            padding: const EdgeInsets.all(16),
-            child: MuscleSculpt3dCard(
-              sets: [_set('Incline Dumbbell Press')],
-            ),
+          body: Stack(
+            children: [
+              Positioned(
+                right: 20,
+                bottom: 108,
+                child: MuscleSculptFloatingButton(
+                  sets: [_set('Incline Dumbbell Press')],
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
 
+    expect(find.text('MUSCLE FOCUS'), findsNothing);
+
+    await tester.tap(find.byType(MuscleSculptFloatingButton));
+    await tester.pumpAndSettle();
+
     expect(find.text('MUSCLE FOCUS'), findsOneWidget);
     expect(find.text('FRONT'), findsOneWidget);
     expect(find.textContaining('CHEST'), findsOneWidget);
 
-    await tester.drag(find.byType(MuscleSculpt3dCard), const Offset(80, -10));
-    await tester.pump();
-
     await tester.tap(find.text('FRONT'));
     await tester.pumpAndSettle();
     expect(find.text('BACK'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Close Muscle Focus'));
+    await tester.pumpAndSettle();
+    expect(find.text('MUSCLE FOCUS'), findsNothing);
   });
 }

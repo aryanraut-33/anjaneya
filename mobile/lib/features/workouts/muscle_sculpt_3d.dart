@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -169,14 +170,13 @@ class MuscleVolumeMapper {
 
     if (scores.isEmpty) return const {};
 
-    // Scale gently so 1 set glows clearly (0.59) and 3+ sets reach full gold (1.0)
     return scores.map(
       (group, raw) => MapEntry(group, (0.35 + raw * 0.24).clamp(0.0, 1.0)),
     );
   }
 }
 
-/// Cached offline Three.js + GLB asset bundle so tab switches stay instant.
+/// Cached offline Three.js + GLB asset bundle so previews and modals load fast.
 class _SculptAssetBundle {
   static Future<_SculptAssetBundle>? _cachedFuture;
 
@@ -213,10 +213,10 @@ class _SculptAssetBundle {
   }
 }
 
-/// Interactive matte-obsidian & burnished-gold Three.js 3D human figure card
-/// powered by the bundled ZBrush `human_body.glb` sculpt.
-class MuscleSculpt3dCard extends StatefulWidget {
-  const MuscleSculpt3dCard({
+/// Floating frosted-glass button containing a live mini 3D human figure,
+/// positioned in the bottom-right corner above the navigation dock on Workouts.
+class MuscleSculptFloatingButton extends StatelessWidget {
+  const MuscleSculptFloatingButton({
     super.key,
     required this.sets,
   });
@@ -224,13 +224,246 @@ class MuscleSculpt3dCard extends StatefulWidget {
   final List<WorkoutSet> sets;
 
   @override
-  State<MuscleSculpt3dCard> createState() => _MuscleSculpt3dCardState();
+  Widget build(BuildContext context) {
+    final hasActiveMuscles = MuscleVolumeMapper.fromSets(sets).isNotEmpty;
+
+    return Semantics(
+      button: true,
+      label: 'Open 3D Muscle Focus',
+      child: GestureDetector(
+        onTap: () => showMuscleSculptModal(context, sets: sets),
+        child: ClipOval(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+            child: Container(
+              width: 62,
+              height: 62,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AnjaneyaColors.dockSurface,
+                border: Border.all(
+                  color: hasActiveMuscles
+                      ? AnjaneyaColors.accent.withValues(alpha: 0.65)
+                      : AnjaneyaColors.glassBorder,
+                  width: hasActiveMuscles ? 1.2 : 0.9,
+                ),
+                boxShadow: [
+                  const BoxShadow(
+                    color: Color(0xBB000000),
+                    blurRadius: 18,
+                    offset: Offset(0, 6),
+                  ),
+                  if (hasActiveMuscles)
+                    BoxShadow(
+                      color: AnjaneyaColors.accent.withValues(alpha: 0.18),
+                      blurRadius: 16,
+                    ),
+                ],
+              ),
+              child: IgnorePointer(
+                child: _ThreeJsSculptCanvas(
+                  sets: sets,
+                  previewMode: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _MuscleSculpt3dCardState extends State<MuscleSculpt3dCard> {
+/// Opens a full-screen blurred translucent-black overlay showcasing the
+/// interactive 3D human figure at ~65% of the screen height.
+Future<void> showMuscleSculptModal(
+  BuildContext context, {
+  required List<WorkoutSet> sets,
+}) {
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Close 3D Muscle Focus',
+    barrierColor: const Color(0x00000000),
+    transitionDuration: const Duration(milliseconds: 240),
+    pageBuilder: (dialogCtx, _, _) => _MuscleSculptModalOverlay(sets: sets),
+    transitionBuilder: (_, animation, _, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+class _MuscleSculptModalOverlay extends StatefulWidget {
+  const _MuscleSculptModalOverlay({required this.sets});
+
+  final List<WorkoutSet> sets;
+
+  @override
+  State<_MuscleSculptModalOverlay> createState() =>
+      _MuscleSculptModalOverlayState();
+}
+
+class _MuscleSculptModalOverlayState extends State<_MuscleSculptModalOverlay> {
+  final GlobalKey<_ThreeJsSculptCanvasState> _canvasKey =
+      GlobalKey<_ThreeJsSculptCanvasState>();
+  bool _showingBack = false;
+
+  void _toggleFrontBack() {
+    setState(() => _showingBack = !_showingBack);
+    _canvasKey.currentState?.setView(_showingBack ? 'back' : 'front');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenH = MediaQuery.sizeOf(context).height;
+    final figureHeight = (screenH * 0.65).clamp(320.0, 620.0);
+
+    final activations = MuscleVolumeMapper.fromSets(widget.sets);
+    final activeLabels = activations.entries
+        .where((e) => e.key != MuscleGroup.neutral && e.value >= 0.45)
+        .toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final summaryLine = activeLabels.isEmpty
+        ? 'DRAG TO ROTATE · 3D ANATOMY'
+        : activeLabels.take(4).map((e) => e.key.displayName).join(' · ');
+
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          // Blurred translucent obsidian backdrop (tap anywhere outside to dismiss)
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: () => Navigator.of(context).pop(),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: Container(color: const Color(0xC6050508)),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AnjaneyaSpace.lg,
+                    AnjaneyaSpace.sm,
+                    AnjaneyaSpace.md,
+                    AnjaneyaSpace.xs,
+                  ),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'MUSCLE FOCUS',
+                          style: AnjaneyaTypography.displayTitle,
+                        ),
+                      ),
+                      InkWell(
+                        onTap: _toggleFrontBack,
+                        borderRadius:
+                            BorderRadius.circular(AnjaneyaRadius.pill),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AnjaneyaColors.surfaceElevated
+                                .withValues(alpha: 0.85),
+                            borderRadius:
+                                BorderRadius.circular(AnjaneyaRadius.pill),
+                            border:
+                                Border.all(color: AnjaneyaColors.glassBorder),
+                          ),
+                          child: Text(
+                            _showingBack ? 'BACK' : 'FRONT',
+                            style: AnjaneyaTypography.microLabel.copyWith(
+                              color: AnjaneyaColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AnjaneyaSpace.xs),
+                      IconButton(
+                        tooltip: 'Close Muscle Focus',
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(
+                          Icons.close,
+                          color: AnjaneyaColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                SizedBox(
+                  height: figureHeight,
+                  width: double.infinity,
+                  child: _ThreeJsSculptCanvas(
+                    key: _canvasKey,
+                    sets: widget.sets,
+                    previewMode: false,
+                  ),
+                ),
+                const Spacer(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AnjaneyaSpace.lg,
+                    AnjaneyaSpace.xs,
+                    AnjaneyaSpace.lg,
+                    AnjaneyaSpace.xl,
+                  ),
+                  child: Text(
+                    summaryLine,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AnjaneyaTypography.microLabel.copyWith(
+                      fontSize: 11,
+                      color: activeLabels.isEmpty
+                          ? AnjaneyaColors.textMuted
+                          : AnjaneyaColors.accent,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ThreeJsSculptCanvas extends StatefulWidget {
+  const _ThreeJsSculptCanvas({
+    super.key,
+    required this.sets,
+    required this.previewMode,
+  });
+
+  final List<WorkoutSet> sets;
+  final bool previewMode;
+
+  @override
+  State<_ThreeJsSculptCanvas> createState() => _ThreeJsSculptCanvasState();
+}
+
+class _ThreeJsSculptCanvasState extends State<_ThreeJsSculptCanvas> {
   WebViewController? _webController;
   bool _pageReady = false;
-  bool _showingBack = false;
   String? _lastActivationJson;
   String? _modelBase64;
 
@@ -253,7 +486,7 @@ class _MuscleSculpt3dCardState extends State<MuscleSculpt3dCard> {
           onPageFinished: (_) {
             if (!mounted) return;
             _pageReady = true;
-            _injectModelAndActivations();
+            _injectModelAndState();
           },
         ),
       );
@@ -266,16 +499,24 @@ class _MuscleSculpt3dCardState extends State<MuscleSculpt3dCard> {
       _modelBase64 = bundle.modelBase64;
       await controller.loadHtmlString(bundle.html);
     } catch (_) {
-      // Gracefully keep dark studio canvas if asset bundle is unavailable.
+      // Gracefully keep fallback visual if asset bundle is unavailable.
     }
   }
 
-  void _injectModelAndActivations() {
+  void _injectModelAndState() {
     final ctrl = _webController;
     final b64 = _modelBase64;
     if (ctrl == null || !_pageReady || b64 == null) return;
+    unawaited(ctrl.runJavaScript('window.setPreviewMode(${widget.previewMode});'));
     unawaited(ctrl.runJavaScript("window.loadModelBase64('$b64');"));
     _pushActivations(force: true);
+  }
+
+  void setView(String side) {
+    final ctrl = _webController;
+    if (ctrl != null && _pageReady) {
+      unawaited(ctrl.runJavaScript("window.setView('$side');"));
+    }
   }
 
   String _activationsJson() {
@@ -298,125 +539,33 @@ class _MuscleSculpt3dCardState extends State<MuscleSculpt3dCard> {
   }
 
   @override
-  void didUpdateWidget(covariant MuscleSculpt3dCard oldWidget) {
+  void didUpdateWidget(covariant _ThreeJsSculptCanvas oldWidget) {
     super.didUpdateWidget(oldWidget);
     _pushActivations();
   }
 
-  void _toggleFrontBack() {
-    setState(() => _showingBack = !_showingBack);
-    final ctrl = _webController;
-    if (ctrl != null && _pageReady) {
-      final side = _showingBack ? 'back' : 'front';
-      unawaited(ctrl.runJavaScript("window.setView('$side');"));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final activations = MuscleVolumeMapper.fromSets(widget.sets);
-    final activeLabels = activations.entries
-        .where((e) => e.key != MuscleGroup.neutral && e.value >= 0.45)
-        .toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final summaryLine = activeLabels.isEmpty
-        ? 'DRAG TO ROTATE · 3D ANATOMY'
-        : activeLabels.take(3).map((e) => e.key.displayName).join(' · ');
+    if (_webController == null) {
+      // Clean fallback for unit/widget tests without Android WebView platform.
+      return Center(
+        child: Icon(
+          Icons.accessibility_new_rounded,
+          size: widget.previewMode ? 28 : 96,
+          color: MuscleVolumeMapper.fromSets(widget.sets).isNotEmpty
+              ? AnjaneyaColors.accent
+              : AnjaneyaColors.textMuted,
+        ),
+      );
+    }
 
-    return Container(
-      height: 268,
-      decoration: BoxDecoration(
-        color: AnjaneyaColors.surface,
-        borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
-        border: Border.all(color: AnjaneyaColors.hairline, width: 0.9),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment(0.0, -0.1),
-                  radius: 0.95,
-                  colors: [
-                    Color(0xFF1A1B23),
-                    Color(0xFF0C0D11),
-                    Color(0xFF08090C),
-                  ],
-                  stops: [0.0, 0.58, 1.0],
-                ),
-              ),
-            ),
-          ),
-          Positioned.fill(
-            child: _webController != null
-                ? WebViewWidget(
-                    controller: _webController!,
-                    gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-                      Factory<HorizontalDragGestureRecognizer>(
-                        () => HorizontalDragGestureRecognizer(),
-                      ),
-                    },
-                  )
-                : const SizedBox.shrink(),
-          ),
-          Positioned(
-            left: AnjaneyaSpace.md,
-            top: 12,
-            child: IgnorePointer(
-              child: Text(
-                'MUSCLE FOCUS',
-                style: AnjaneyaTypography.microLabel.copyWith(
-                  color: AnjaneyaColors.textSubtle,
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            right: 12,
-            top: 8,
-            child: InkWell(
-              onTap: _toggleFrontBack,
-              borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: AnjaneyaColors.surfaceElevated.withValues(alpha: 0.78),
-                  borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
-                  border: Border.all(color: AnjaneyaColors.glassBorder),
-                ),
-                child: Text(
-                  _showingBack ? 'BACK' : 'FRONT',
-                  style: AnjaneyaTypography.microLabel.copyWith(
-                    fontSize: 9.5,
-                    color: AnjaneyaColors.textSecondary,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: AnjaneyaSpace.md,
-            right: AnjaneyaSpace.md,
-            bottom: 10,
-            child: IgnorePointer(
-              child: Text(
-                summaryLine,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AnjaneyaTypography.microLabel.copyWith(
-                  fontSize: 10,
-                  color: activeLabels.isEmpty
-                      ? AnjaneyaColors.textSubtle
-                      : AnjaneyaColors.accent,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return WebViewWidget(
+      controller: _webController!,
+      gestureRecognizers: widget.previewMode
+          ? const <Factory<OneSequenceGestureRecognizer>>{}
+          : <Factory<OneSequenceGestureRecognizer>>{
+              Factory<EagerGestureRecognizer>(() => EagerGestureRecognizer()),
+            },
     );
   }
 }
