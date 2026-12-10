@@ -75,14 +75,22 @@ class MealsScreen extends StatelessWidget {
             grouped[bucket]!.add(e);
           }
 
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AnjaneyaSpace.lg,
-              AnjaneyaSpace.sm,
-              AnjaneyaSpace.lg,
-              124,
-            ),
-            children: [
+          return StreamBuilder<List<PersonalStapleRecord>>(
+            stream: controller.db.watchPersonalStaples(),
+            builder: (context, stapleSnap) {
+              final stapleNames = {
+                for (final s
+                    in stapleSnap.data ?? const <PersonalStapleRecord>[])
+                  s.canonicalName.trim().toLowerCase(),
+              };
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AnjaneyaSpace.lg,
+                  AnjaneyaSpace.sm,
+                  AnjaneyaSpace.lg,
+                  AnjaneyaSpace.xl,
+                ),
+                children: [
               Row(
                 children: [
                   const Expanded(
@@ -216,10 +224,13 @@ class MealsScreen extends StatelessWidget {
                   title: slot.title,
                   imageAsset: slot.asset,
                   entries: grouped[slot.key] ?? const <DietEntry>[],
+                  stapleNames: stapleNames,
                 ),
                 const SizedBox(height: AnjaneyaSpace.lg),
               ],
             ],
+          );
+            },
           );
         },
       ),
@@ -233,12 +244,30 @@ class _MealSlotSection extends StatelessWidget {
     required this.title,
     required this.imageAsset,
     required this.entries,
+    required this.stapleNames,
   });
 
   final String slotKey;
   final String title;
   final String imageAsset;
   final List<DietEntry> entries;
+  final Set<String> stapleNames;
+
+  String _entryDisplayTitle(DietEntry entry) {
+    final isStaple =
+        stapleNames.contains(entry.itemName.trim().toLowerCase()) ||
+            entry.quantityLabel.contains(',');
+    if (!isStaple) {
+      return '${entry.itemName} · ${entry.quantityLabel}';
+    }
+    final multMatch = RegExp(r'^(\d+(?:\.\d+)?)\s*×\s*').firstMatch(
+      entry.quantityLabel.trim(),
+    );
+    if (multMatch != null) {
+      return '${multMatch.group(1)}× ${entry.itemName}';
+    }
+    return entry.itemName;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -312,7 +341,7 @@ class _MealSlotSection extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        '${entries[i].itemName} · ${entries[i].quantityLabel}',
+                        _entryDisplayTitle(entries[i]),
                         style: AnjaneyaTypography.body.copyWith(fontSize: 13.5),
                       ),
                     ),

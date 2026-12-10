@@ -1,10 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/database/app_database.dart';
 import '../../core/services/app_controller.dart';
 import '../../core/theme/anjaneya_tokens.dart';
 import '../../core/theme/date_formatters.dart';
-import '../benchmark/benchmark_screen.dart';
 import '../queue/extraction_queue_service.dart';
 
 /// Minimal, borderless Settings screen separated strictly by razor-thin
@@ -181,40 +179,19 @@ class SettingsScreen extends StatelessWidget {
 
             // Section 1: Extraction Queue
             const _SectionLabel('EXTRACTION'),
-            StreamBuilder<List<RawVoiceLog>>(
-              stream: controller.db.watchPendingVoiceLogs(),
-              builder: (context, pendingSnap) {
-                final pendingCount = pendingSnap.data?.length ?? 0;
-                final isAuto =
-                    controller.queue.mode == QueueMode.autoProcess;
-                final isProcessing = controller.queue.isProcessing;
-
-                return Column(
-                  children: [
-                    _ToggleRow(
-                      title: 'Auto-Process After Dictation',
-                      subtitle: isAuto
-                          ? 'Workouts & staples instant; meals via Gemini'
-                          : 'Queues logs until manual sync',
-                      value: isAuto,
-                      onChanged: (v) => controller.queue.setMode(
-                        v ? QueueMode.autoProcess : QueueMode.manualBatch,
-                      ),
-                    ),
-                    const _Hairline(),
-                    _ActionRow(
-                      title: 'Process Queue',
-                      trailing: isProcessing
-                          ? 'Parsing...'
-                          : pendingCount > 0
-                              ? '$pendingCount pending'
-                              : 'Up to date',
-                      accentTrailing: isProcessing || pendingCount > 0,
-                      onTap: isProcessing
-                          ? null
-                          : () => controller.processQueueNow(),
-                    ),
-                  ],
+            ValueListenableBuilder<QueueSnapshot>(
+              valueListenable: controller.queue.state,
+              builder: (context, snapshot, _) {
+                final isAuto = snapshot.mode == QueueMode.autoProcess;
+                return _ToggleRow(
+                  title: 'Auto-Process After Dictation',
+                  subtitle: isAuto
+                      ? 'Workouts & staples instant; meals via Gemini'
+                      : 'Queues logs until manual sync',
+                  value: isAuto,
+                  onChanged: (v) => controller.queue.setMode(
+                    v ? QueueMode.autoProcess : QueueMode.manualBatch,
+                  ),
                 );
               },
             ),
@@ -357,23 +334,6 @@ class SettingsScreen extends StatelessWidget {
                 onSave: (v) =>
                     controller.updateNutritionTargets(targets.copyWith(fatG: v)),
               ),
-            ),
-
-            const SizedBox(height: AnjaneyaSpace.xl),
-
-            // Section 5: Diagnostics
-            const _SectionLabel('DIAGNOSTICS'),
-            _ActionRow(
-              title: 'Offline AI Benchmark',
-              subtitle: '20-phrase extraction & live STT test runner',
-              trailing: 'Open',
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const BenchmarkScreen(),
-                  ),
-                );
-              },
             ),
           ],
         ),
