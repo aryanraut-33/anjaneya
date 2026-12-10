@@ -186,141 +186,43 @@
         return bytes.buffer;
       }
 
-      // Subtle woven athletic compression fabric texture matching reference boxer-briefs
-      function createWovenFabricTexture() {
+      // Subtle procedural athletic mesh-weave texture matching compression trunks
+      function createWovenFabricBumpTexture() {
         const c = document.createElement('canvas');
         c.width = 64;
         c.height = 64;
         const ctx = c.getContext('2d');
-        ctx.fillStyle = '#181a20';
+        ctx.fillStyle = '#707070';
         ctx.fillRect(0, 0, 64, 64);
         for (let y = 0; y < 64; y += 4) {
           for (let x = 0; x < 64; x += 4) {
-            const alt = ((x + y) / 4) % 2 === 0;
-            ctx.fillStyle = alt ? '#23262f' : '#121318';
+            const odd = ((x + y) / 4) % 2 === 0;
+            ctx.fillStyle = odd ? '#a8a8a8' : '#404040';
             ctx.fillRect(x, y, 2, 2);
+            ctx.fillStyle = odd ? '#555555' : '#969696';
+            ctx.fillRect(x + 2, y + 2, 2, 2);
           }
         }
         const tex = new THREE.CanvasTexture(c);
         tex.wrapS = THREE.RepeatWrapping;
         tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(16, 8);
+        tex.repeat.set(16, 6);
         return tex;
       }
 
-      // Top waistband dips slightly at center front (athletic trunk cut)
-      function briefsTopY(x, z) {
-        const frontDip = z > 0 ? 0.018 * Math.exp(-Math.pow(x / 0.12, 2)) : 0.0;
-        return 0.095 - frontDip;
-      }
+      const fabricBump = createWovenFabricBumpTexture();
 
-      const BRIEFS_BOTTOM_Y = -0.155;
-
-      function buildFittedBriefsMesh(sourceMesh) {
-        const srcGeo = sourceMesh.geometry;
-        const pos = srcGeo.attributes.position;
-        const norm = srcGeo.attributes.normal;
-        const idx = srcGeo.index;
-
-        const outPos = [];
-        const outUv = [];
-        const outCol = [];
-
-        const triCount = idx ? idx.count / 3 : pos.count / 3;
-        for (let t = 0; t < triCount; t++) {
-          const i0 = idx ? idx.getX(t * 3) : t * 3;
-          const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
-          const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
-
-          const indices = [i0, i1, i2];
-          let inX = true;
-          let anyInY = false;
-          for (let k = 0; k < 3; k++) {
-            const vi = indices[k];
-            const vx = pos.getX(vi);
-            const vy = pos.getY(vi);
-            const vz = pos.getZ(vi);
-            if (Math.abs(vx) > 0.25) {
-              inX = false;
-              break;
-            }
-            const topY = briefsTopY(vx, vz);
-            if (vy <= topY + 0.012 && vy >= BRIEFS_BOTTOM_Y - 0.012) {
-              anyInY = true;
-            }
-          }
-          if (!inX || !anyInY) continue;
-
-          // Exclude triangles completely above waistband or completely below hem
-          const cy = (pos.getY(i0) + pos.getY(i1) + pos.getY(i2)) / 3;
-          const cx = (pos.getX(i0) + pos.getX(i1) + pos.getX(i2)) / 3;
-          const cz = (pos.getZ(i0) + pos.getZ(i1) + pos.getZ(i2)) / 3;
-          const cTop = briefsTopY(cx, cz);
-          if (cy > cTop + 0.008 || cy < BRIEFS_BOTTOM_Y - 0.008) continue;
-
-          for (let k = 0; k < 3; k++) {
-            const vi = indices[k];
-            let vx = pos.getX(vi);
-            let vy = pos.getY(vi);
-            let vz = pos.getZ(vi);
-            const nx = norm.getX(vi);
-            const ny = norm.getY(vi);
-            const nz = norm.getZ(vi);
-
-            // Clamp vertices cleanly to exact waistband and straight horizontal leg hem
-            // so the boxer-brief edges are razor-sharp with zero jagged triangles.
-            const topY = briefsTopY(vx, vz);
-            if (vy > topY) vy = topY;
-            if (vy < BRIEFS_BOTTOM_Y) vy = BRIEFS_BOTTOM_Y;
-
-            // Smooth front compression contour + crisp fabric thickness
-            const frontSmooth =
-              vz > 0.02
-                ? Math.exp(-Math.pow(vx / 0.085, 2) - Math.pow((vy + 0.05) / 0.10, 2))
-                : 0;
-            const isBand = vy >= topY - 0.024;
-            const isHem = vy <= BRIEFS_BOTTOM_Y + 0.014;
-            const offset = 0.0075 + frontSmooth * 0.013 + (isBand ? 0.0025 : 0) + (isHem ? 0.0015 : 0);
-
-            vx += nx * offset;
-            vy += ny * offset;
-            vz += nz * offset;
-            outPos.push(vx, vy, vz);
-
-            // Cylindrical UV mapping for crisp woven knit texture
-            const u = (Math.atan2(vx, vz) / (2 * Math.PI)) + 0.5;
-            const v = (vy - BRIEFS_BOTTOM_Y) / (0.10 - BRIEFS_BOTTOM_Y);
-            outUv.push(u, v);
-
-            // Darker matte waistband & subtle hem band, woven charcoal body
-            if (isBand) {
-              outCol.push(0.28, 0.29, 0.33);
-            } else if (isHem) {
-              outCol.push(0.32, 0.33, 0.37);
-            } else {
-              outCol.push(0.42, 0.43, 0.48);
-            }
-          }
+      function applyCylindricalUVs(geo) {
+        const pos = geo.attributes.position;
+        const uvs = new Float32Array(pos.count * 2);
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          const z = pos.getZ(i);
+          uvs[i * 2] = Math.atan2(x, z) / (2 * Math.PI) + 0.5;
+          uvs[i * 2 + 1] = (y + 0.162) / 0.254;
         }
-
-        if (outPos.length === 0) return null;
-        const briefsGeo = new THREE.BufferGeometry();
-        briefsGeo.setAttribute('position', new THREE.Float32BufferAttribute(outPos, 3));
-        briefsGeo.setAttribute('uv', new THREE.Float32BufferAttribute(outUv, 2));
-        briefsGeo.setAttribute('color', new THREE.Float32BufferAttribute(outCol, 3));
-        briefsGeo.computeVertexNormals();
-
-        const fabricTex = createWovenFabricTexture();
-        const briefsMat = new THREE.MeshStandardMaterial({
-          map: fabricTex,
-          bumpMap: fabricTex,
-          bumpScale: 0.004,
-          vertexColors: true,
-          roughness: 0.84,
-          metalness: 0.08,
-          side: THREE.DoubleSide
-        });
-        return new THREE.Mesh(briefsGeo, briefsMat);
+        geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
       }
 
       window.loadModelBase64 = function (b64) {
@@ -328,23 +230,31 @@
         const buffer = decodeBase64ToArrayBuffer(b64);
         loader.parse(buffer, '', function (gltf) {
           bodyMeshes = [];
-          const briefsToAdd = [];
           gltf.scene.traverse(function (child) {
-            if (child.isMesh) {
-              child.geometry.computeVertexNormals();
+            if (!child.isMesh) return;
+            child.geometry.computeVertexNormals();
+            const isTrunks =
+              (child.name && child.name.toLowerCase().includes('trunks')) ||
+              (child.parent && child.parent.name && child.parent.name.toLowerCase().includes('trunks'));
+            if (isTrunks) {
+              applyCylindricalUVs(child.geometry);
+              child.material = new THREE.MeshStandardMaterial({
+                color: 0x1e2027,
+                roughness: 0.88,
+                metalness: 0.08,
+                bumpMap: fabricBump,
+                bumpScale: 0.008,
+                side: THREE.DoubleSide
+              });
+            } else {
               child.material = new THREE.MeshStandardMaterial({
                 vertexColors: true,
                 roughness: 0.48,
                 metalness: 0.32
               });
               bodyMeshes.push(child);
-              const briefs = buildFittedBriefsMesh(child);
-              if (briefs) briefsToAdd.push(briefs);
             }
           });
-          for (const b of briefsToAdd) {
-            gltf.scene.add(b);
-          }
           pivot.add(gltf.scene);
           applyActivations(pendingActivations);
         });
