@@ -151,11 +151,12 @@
           return Math.min(1, Math.max(0, w));
         }
 
-        // Base obsidian clay, vivid gold (current), electric cyan (previous 24-48h), dark emerald (ready in recovery mode)
+        // Base obsidian clay, bright gold (today mode), and stark Yellow / Red / Green for 72h recovery mode
         const baseR = 0.13, baseG = 0.138, baseB = 0.17;
-        const readyR = 0.10, readyG = 0.34, readyB = 0.25;
-        const goldR = 0.95, goldG = 0.74, goldB = 0.24;
-        const cyanR = 0.14, cyanG = 0.72, cyanB = 0.96;
+        const readyR = 0.10, readyG = 0.48, readyB = 0.24;
+        const goldR = 0.86, goldG = 0.67, goldB = 0.36;
+        const yellowR = 0.98, yellowG = 0.84, yellowB = 0.14;
+        const redR = 0.94, redG = 0.22, redB = 0.22;
         let pendingRecovery = {};
         let recoveryMode = false;
 
@@ -170,6 +171,9 @@
           const restR = recoveryMode ? readyR : baseR;
           const restG = recoveryMode ? readyG : baseG;
           const restB = recoveryMode ? readyB : baseB;
+          const curR = recoveryMode ? yellowR : goldR;
+          const curG = recoveryMode ? yellowG : goldG;
+          const curB = recoveryMode ? yellowB : goldB;
           for (const mesh of bodyMeshes) {
             const pos = mesh.geometry.attributes.position;
             let col = mesh.geometry.attributes.color;
@@ -187,17 +191,17 @@
                 const t = Math.pow(wToday, 0.78);
                 col.setXYZ(
                   i,
-                  restR + (goldR - restR) * t,
-                  restG + (goldG - restG) * t,
-                  restB + (goldB - restB) * t
+                  restR + (curR - restR) * t,
+                  restG + (curG - restG) * t,
+                  restB + (curB - restB) * t
                 );
               } else if (wRec > 0.04) {
                 const t = Math.pow(wRec, 0.78);
                 col.setXYZ(
                   i,
-                  restR + (cyanR - restR) * t,
-                  restG + (cyanG - restG) * t,
-                  restB + (cyanB - restB) * t
+                  restR + (redR - restR) * t,
+                  restG + (redG - restG) * t,
+                  restB + (redB - restB) * t
                 );
               } else {
                 col.setXYZ(i, restR, restG, restB);
@@ -290,19 +294,19 @@
           });
         };
 
-    window.setMuscleActivations = function (jsonStr) {
-      try {
-        applyActivations(typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr, {}, false);
-      } catch (_) { }
-    };
+        window.setMuscleActivations = function (jsonStr) {
+          try {
+            applyActivations(typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr, {}, false);
+          } catch (_) { }
+        };
 
-    window.setMuscleRecovery = function (todayJsonStr, recoveryJsonStr, isRecMode) {
-      try {
-        const todayObj = typeof todayJsonStr === 'string' ? JSON.parse(todayJsonStr) : todayJsonStr;
-        const recObj = typeof recoveryJsonStr === 'string' ? JSON.parse(recoveryJsonStr) : recoveryJsonStr;
-        applyActivations(todayObj, recObj, isRecMode);
-      } catch (_) { }
-    };
+        window.setMuscleRecovery = function (todayJsonStr, recoveryJsonStr, isRecMode) {
+          try {
+            const todayObj = typeof todayJsonStr === 'string' ? JSON.parse(todayJsonStr) : todayJsonStr;
+            const recObj = typeof recoveryJsonStr === 'string' ? JSON.parse(recoveryJsonStr) : recoveryJsonStr;
+            applyActivations(todayObj, recObj, isRecMode);
+          } catch (_) { }
+        };
 
         // Interactive 360-degree drag orbit + smooth inertia
         let yaw = 0.28;

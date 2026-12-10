@@ -433,31 +433,31 @@ class _MuscleSculptModalOverlayState extends State<_MuscleSculptModalOverlay> {
                     previewMode: false,
                   ),
                 ),
-                if (_showRecoveryMode)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AnjaneyaSpace.md),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        _RecoveryLegendDot(
-                          color: Color(0xFFF2BD3D),
-                          label: 'Current',
-                        ),
-                        SizedBox(width: 16),
-                        _RecoveryLegendDot(
-                          color: Color(0xFF24B8F5),
-                          label: 'Previous (24–48h)',
-                        ),
-                        SizedBox(width: 16),
-                        _RecoveryLegendDot(
-                          color: Color(0xFF1F7A59),
-                          label: 'Ready',
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  const Spacer(),
+                const Spacer(),
+                SizedBox(
+                  height: 40,
+                  child: _showRecoveryMode
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: const [
+                            _RecoveryLegendDot(
+                              color: Color(0xFFFACC15),
+                              label: 'Current',
+                            ),
+                            SizedBox(width: 16),
+                            _RecoveryLegendDot(
+                              color: Color(0xFFEF4444),
+                              label: 'Prev (24–48h)',
+                            ),
+                            SizedBox(width: 16),
+                            _RecoveryLegendDot(
+                              color: Color(0xFF22C55E),
+                              label: 'Ready',
+                            ),
+                          ],
+                        )
+                      : null,
+                ),
               ],
             ),
           ),
