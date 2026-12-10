@@ -12,6 +12,7 @@ import '../../stt/ptt_audio_recorder.dart';
 import '../queue/extraction_queue_service.dart';
 import '../timer/rest_timer_controller.dart';
 import '../workouts/workout_intelligence.dart';
+import 'dictation_coach.dart';
 
 enum _StripStatus {
   idle,
@@ -34,10 +35,10 @@ class LogAndRestScreen extends StatefulWidget {
 }
 
 class _LogAndRestScreenState extends State<LogAndRestScreen> {
-  static const String _templateFallbackMessage =
-      'Speech not logged properly. Follow the workout or diet log template.';
-
-  (String badge, String message) _resolveFailureFeedback(String? errorNote) {
+  (String badge, String message) _resolveFailureFeedback(
+    String? errorNote, {
+    String? transcript,
+  }) {
     final note = (errorNote ?? '').trim();
     if (note.contains('API key in Settings')) {
       return (
@@ -58,17 +59,32 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
         'No internet connection for cloud meal parsing.',
       );
     }
-    return ('NOT LOGGED', _templateFallbackMessage);
+    return ('NOT LOGGED', DictationCoach.suggestFix(transcript));
   }
 
   bool _isHoldingMic = false;
   bool _isBusy = false;
   int _holdElapsedSeconds = 0;
   Timer? _holdTicker;
+  Timer? _exampleTicker;
+  int _exampleIndex = 0;
   String? _lastTranscript;
   String _stripBadge = '';
   _StripStatus _stripStatus = _StripStatus.idle;
   bool _prewarmStarted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _exampleTicker = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted || _lastTranscript != null || _isHoldingMic || _isBusy) {
+        return;
+      }
+      setState(() {
+        _exampleIndex = (_exampleIndex + 1) % DictationCoach.examples.length;
+      });
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -90,6 +106,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
   @override
   void dispose() {
     _holdTicker?.cancel();
+    _exampleTicker?.cancel();
     super.dispose();
   }
 
@@ -179,7 +196,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
         setState(() {
           _isBusy = false;
           _lastTranscript = controller.sttError ??
-              'Add a Sarvam AI or Groq API key in Settings (or install offline Whisper).';
+              'Add a Sarvam AI or Groq API key in Settings to enable voice logging.';
           _stripBadge = 'STT NOT READY';
           _stripStatus = _StripStatus.error;
         });
@@ -195,7 +212,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
         if (!mounted) return;
         setState(() {
           _isBusy = false;
-          _lastTranscript = _templateFallbackMessage;
+          _lastTranscript = DictationCoach.suggestFix('');
           _stripBadge = 'NOT LOGGED';
           _stripStatus = _StripStatus.error;
         });
@@ -262,7 +279,10 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
               _stripStatus = _StripStatus.logged;
             }
           } else {
-            final (badge, message) = _resolveFailureFeedback(errorNote);
+            final (badge, message) = _resolveFailureFeedback(
+              errorNote,
+              transcript: transcript,
+            );
             _lastTranscript = message;
             _stripBadge = badge;
             _stripStatus = _StripStatus.error;
@@ -281,7 +301,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
       if (!mounted) return;
       setState(() {
         _isBusy = false;
-        _lastTranscript = _templateFallbackMessage;
+        _lastTranscript = DictationCoach.suggestFix('');
         _stripBadge = 'NOT LOGGED';
         _stripStatus = _StripStatus.error;
       });
@@ -462,13 +482,48 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
                           ),
                         ),
                       ),
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        child: _isHoldingMic
+                            ? Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Column(
+                                  key: const Key('live_dictation_cue'),
+                                  children: [
+                                    Text(
+                                      'Workout: [Exercise] · set # · weight / bodyweight · # reps',
+                                      textAlign: TextAlign.center,
+                                      style:
+                                          AnjaneyaTypography.bodyMuted.copyWith(
+                                        fontSize: 11,
+                                        color: AnjaneyaColors.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Meal: [Breakfast / Lunch / Dinner / Snacks] · food & qty',
+                                      textAlign: TextAlign.center,
+                                      style:
+                                          AnjaneyaTypography.bodyMuted.copyWith(
+                                        fontSize: 11,
+                                        color: AnjaneyaColors.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
                     ],
                   ),
                   const SizedBox(height: AnjaneyaSpace.lg),
                   _TranscriptStrip(
                     text: _lastTranscript ??
-                        'Hold the gold mic to dictate e.g. "Bench press set 1 60 kg 8 reps"',
-                    badge: _stripBadge,
+                        DictationCoach.examples[_exampleIndex].sample,
+                    badge: _lastTranscript == null
+                        ? DictationCoach.examples[_exampleIndex].label
+                        : _stripBadge,
                     status: _stripStatus,
                     isPlaceholder: _lastTranscript == null,
                   ),
@@ -888,41 +943,49 @@ class _TranscriptStrip extends StatelessWidget {
                   : AnjaneyaColors.border,
         ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              text,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: isPlaceholder
-                  ? AnjaneyaTypography.bodyMuted
-                  : AnjaneyaTypography.body.copyWith(fontSize: 13.5),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 280),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        child: Row(
+          key: ValueKey('$isPlaceholder|$text|$badge'),
+          children: [
+            Expanded(
+              child: Text(
+                text,
+                maxLines: isError ? 3 : 2,
+                overflow: TextOverflow.ellipsis,
+                style: isPlaceholder
+                    ? AnjaneyaTypography.bodyMuted
+                    : AnjaneyaTypography.body.copyWith(fontSize: 13.5),
+              ),
             ),
-          ),
-          if (badge.isNotEmpty) ...[
-            const SizedBox(width: AnjaneyaSpace.sm),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (isLogged) ...[
-                  const Icon(
-                    Icons.check_circle_rounded,
-                    size: 15,
-                    color: AnjaneyaColors.success,
+            if (badge.isNotEmpty) ...[
+              const SizedBox(width: AnjaneyaSpace.sm),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isLogged) ...[
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      size: 15,
+                      color: AnjaneyaColors.success,
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(
+                    badge,
+                    style: AnjaneyaTypography.microLabel.copyWith(
+                      color: isPlaceholder
+                          ? AnjaneyaColors.accent.withValues(alpha: 0.78)
+                          : badgeColor,
+                    ),
                   ),
-                  const SizedBox(width: 4),
                 ],
-                Text(
-                  badge,
-                  style: AnjaneyaTypography.microLabel.copyWith(
-                    color: badgeColor,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
