@@ -6,10 +6,13 @@ import '../../core/database/app_database.dart';
 import '../../core/services/app_controller.dart';
 import '../../core/theme/anjaneya_tokens.dart';
 import '../../core/theme/date_formatters.dart';
+import '../workouts/workout_intelligence.dart';
 import 'activity_heatmap_card.dart';
+import 'pr_wall_section.dart';
 import 'profile_setup_screen.dart';
 import 'user_profile.dart';
 import 'weekly_checkin_sheet.dart';
+import 'weekly_coach_brief_section.dart';
 import 'weight_progression_card.dart';
 
 /// Editorial, boxless obsidian Profile screen with generous whitespace,
@@ -225,6 +228,18 @@ class _ProfileBody extends StatelessWidget {
                 final bodyStatSecondary = profile.bodyFatPct != null
                     ? '${profile.gender} · ${profile.bodyFatPct!.toStringAsFixed(1)}% body fat'
                     : profile.gender;
+                final prWall = StrengthAnalytics.computePrWall(
+                  workouts,
+                  limit: 5,
+                );
+                final coachBrief = WeeklyCoachBrief.compute(
+                  now: now,
+                  allWorkouts: workouts,
+                  allDiets: diets,
+                  checkIns: checkIns,
+                  profile: profile,
+                  targets: targets,
+                );
 
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(
@@ -401,6 +416,16 @@ class _ProfileBody extends StatelessWidget {
                       targetWeightKg: profile.targetWeightKg,
                       onLogWeight: () => showWeeklyCheckInSheet(context),
                     ),
+
+                    const _EditorialHorizonDivider(),
+
+                    // 4b. Weekly Coach Brief (7-day recap)
+                    WeeklyCoachBriefSection(brief: coachBrief),
+
+                    if (prWall.isNotEmpty) ...[
+                      const _EditorialHorizonDivider(),
+                      PrWallSection(entries: prWall),
+                    ],
 
                     const _EditorialHorizonDivider(),
 
