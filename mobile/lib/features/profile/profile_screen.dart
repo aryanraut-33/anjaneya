@@ -242,7 +242,7 @@ class _ProfileBody extends StatelessWidget {
                           height: 48,
                           decoration: BoxDecoration(
                             color: _ironSurface,
-                            borderRadius: BorderRadius.circular(4),
+                            shape: BoxShape.circle,
                             border: Border.all(
                               color: AnjaneyaColors.accent.withValues(alpha: 0.65),
                               width: 1.4,
@@ -373,21 +373,17 @@ class _ProfileBody extends StatelessWidget {
                         InkWell(
                           onTap: onEditProfile,
                           borderRadius: BorderRadius.circular(4),
-                          child: Container(
+                          child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: _ironBorder),
+                              horizontal: 6,
+                              vertical: 4,
                             ),
                             child: Text(
-                              'EDIT',
+                              'Edit',
                               style: AnjaneyaTypography.microLabel.copyWith(
-                                fontSize: 9.5,
+                                fontSize: 11,
                                 color: AnjaneyaColors.accent,
-                                letterSpacing: 0.8,
+                                letterSpacing: 0.5,
                               ),
                             ),
                           ),
@@ -706,9 +702,7 @@ class _RuggedDrawerState extends State<_RuggedDrawer> {
         color: _ironSurface,
         borderRadius: BorderRadius.circular(4),
         border: Border.all(
-          color: _expanded
-              ? AnjaneyaColors.accent.withValues(alpha: 0.45)
-              : _ironBorder,
+          color: _ironBorder,
           width: 1.1,
         ),
       ),
