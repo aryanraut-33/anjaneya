@@ -190,31 +190,31 @@
           return bytes.buffer;
         }
 
-      // Subtle procedural athletic mesh-weave texture matching compression trunks
-      function createWovenFabricBumpTexture() {
-        const c = document.createElement('canvas');
-        c.width = 64;
-        c.height = 64;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = '#707070';
-        ctx.fillRect(0, 0, 64, 64);
-        for (let y = 0; y < 64; y += 4) {
-          for (let x = 0; x < 64; x += 4) {
-            const odd = ((x + y) / 4) % 2 === 0;
-            ctx.fillStyle = odd ? '#a8a8a8' : '#404040';
-            ctx.fillRect(x, y, 2, 2);
-            ctx.fillStyle = odd ? '#555555' : '#969696';
-            ctx.fillRect(x + 2, y + 2, 2, 2);
+        // Subtle procedural athletic mesh-weave texture matching compression trunks
+        function createWovenFabricBumpTexture() {
+          const c = document.createElement('canvas');
+          c.width = 64;
+          c.height = 64;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = 'rgb(112,112,112)';
+          ctx.fillRect(0, 0, 64, 64);
+          for (let y = 0; y < 64; y += 4) {
+            for (let x = 0; x < 64; x += 4) {
+              const odd = ((x + y) / 4) % 2 === 0;
+              ctx.fillStyle = odd ? 'rgb(168,168,168)' : 'rgb(64,64,64)';
+              ctx.fillRect(x, y, 2, 2);
+              ctx.fillStyle = odd ? 'rgb(85,85,85)' : 'rgb(150,150,150)';
+              ctx.fillRect(x + 2, y + 2, 2, 2);
+            }
           }
+          const tex = new THREE.CanvasTexture(c);
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(16, 6);
+          return tex;
         }
-        const tex = new THREE.CanvasTexture(c);
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(16, 6);
-        return tex;
-      }
 
-      const fabricBump = createWovenFabricBumpTexture();
+        const fabricBump = createWovenFabricBumpTexture();
 
       function applyCylindricalUVs(geo) {
         const pos = geo.attributes.position;
@@ -229,26 +229,37 @@
         geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
       }
 
-      window.loadModelBase64 = function (b64) {
-        const loader = new THREE.GLTFLoader();
-        const buffer = decodeBase64ToArrayBuffer(b64);
-        loader.parse(buffer, '', function (gltf) {
-          bodyMeshes = [];
-          gltf.scene.traverse(function (child) {
-            if (!child.isMesh) return;
-            child.geometry.computeVertexNormals();
-            const isTrunks =
-              (child.name && child.name.toLowerCase().includes('trunks')) ||
-              (child.parent && child.parent.name && child.parent.name.toLowerCase().includes('trunks'));
-            if (isTrunks) {
-              applyCylindricalUVs(child.geometry);
-              child.material = new THREE.MeshStandardMaterial({
-                color: 0x1e2027,
-                roughness: 0.88,
-                metalness: 0.08,
-                bumpMap: fabricBump,
-                bumpScale: 0.008,
-                side: THREE.DoubleSide
+          window.loadModelBase64 = function (b64) {
+            const loader = new THREE.GLTFLoader();
+            const buffer = decodeBase64ToArrayBuffer(b64);
+            loader.parse(buffer, '', function (gltf) {
+              bodyMeshes = [];
+              gltf.scene.traverse(function (child) {
+                if (!child.isMesh) return;
+                child.geometry.computeVertexNormals();
+                const isTrunks =
+                  (child.name && child.name.toLowerCase().includes('trunks')) ||
+                  (child.parent && child.parent.name && child.parent.name.toLowerCase().includes('trunks'));
+                if (isTrunks) {
+                  applyCylindricalUVs(child.geometry);
+                  child.material = new THREE.MeshStandardMaterial({
+                    color: 0x1e2027,
+                    roughness: 0.88,
+                    metalness: 0.08,
+                    bumpMap: fabricBump,
+                    bumpScale: 0.008,
+                    side: THREE.DoubleSide
+                  });
+                } else {
+                  child.material = new THREE.MeshStandardMaterial({
+                    vertexColors: true,
+                    roughness: 0.48,
+                    metalness: 0.32
+                  });
+                  bodyMeshes.push(child);
+                }
+                pivot.add(gltf.scene);
+                applyActivations(pendingActivations);
               });
             } else {
               child.material = new THREE.MeshStandardMaterial({
@@ -264,82 +275,82 @@
         });
       };
 
-        window.setMuscleActivations = function (jsonStr) {
-          try {
-            applyActivations(typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr);
-          } catch (_) { }
-        };
+          window.setMuscleActivations = function (jsonStr) {
+            try {
+              applyActivations(typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr);
+            } catch (_) { }
+          };
 
-        // Interactive 360-degree drag orbit + smooth inertia
-        let yaw = 0.28;
-        let targetYaw = 0.28;
-        let pitch = 0.06;
-        let targetPitch = 0.06;
-        let dragging = false;
-        let lastX = 0;
-        let lastY = 0;
-        let velocityX = 0;
-        let previewMode = false;
+          // Interactive 360-degree drag orbit + smooth inertia
+          let yaw = 0.28;
+          let targetYaw = 0.28;
+          let pitch = 0.06;
+          let targetPitch = 0.06;
+          let dragging = false;
+          let lastX = 0;
+          let lastY = 0;
+          let velocityX = 0;
+          let previewMode = false;
 
-        window.setPreviewMode = function (enabled) {
-          previewMode = !!enabled;
-          camera.position.set(0, 0.04, previewMode ? 3.85 : 3.45);
-        };
+          window.setPreviewMode = function (enabled) {
+            previewMode = !!enabled;
+            camera.position.set(0, 0.04, previewMode ? 3.85 : 3.45);
+          };
 
-        window.setView = function (side) {
-          velocityX = 0;
-          targetPitch = 0.06;
-          targetYaw = side === 'back' ? Math.PI + 0.28 : 0.28;
-        };
+          window.setView = function (side) {
+            velocityX = 0;
+            targetPitch = 0.06;
+            targetYaw = side === 'back' ? Math.PI + 0.28 : 0.28;
+          };
 
-        const dom = renderer.domElement;
-        dom.addEventListener('pointerdown', function (e) {
-          dragging = true;
-          lastX = e.clientX;
-          lastY = e.clientY;
-          velocityX = 0;
-          if (dom.setPointerCapture) dom.setPointerCapture(e.pointerId);
-        });
-        dom.addEventListener('pointermove', function (e) {
-          if (!dragging) return;
-          const dx = e.clientX - lastX;
-          const dy = e.clientY - lastY;
-          lastX = e.clientX;
-          lastY = e.clientY;
-          velocityX = dx * 0.012;
-          targetYaw += velocityX;
-          targetPitch = Math.max(-0.42, Math.min(0.42, targetPitch + dy * 0.006));
-        });
-        function endDrag() {
-          dragging = false;
-        }
-        dom.addEventListener('pointerup', endDrag);
-        dom.addEventListener('pointercancel', endDrag);
-
-        window.addEventListener('resize', function () {
-          const w = window.innerWidth;
-          const h = Math.max(1, window.innerHeight);
-          camera.aspect = w / h;
-          camera.updateProjectionMatrix();
-          renderer.setSize(w, h);
-        });
-
-        function animate() {
-          requestAnimationFrame(animate);
-          if (previewMode) {
-            targetYaw += 0.012;
-          } else if (!dragging && Math.abs(velocityX) > 0.0005) {
+          const dom = renderer.domElement;
+          dom.addEventListener('pointerdown', function (e) {
+            dragging = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            velocityX = 0;
+            if (dom.setPointerCapture) dom.setPointerCapture(e.pointerId);
+          });
+          dom.addEventListener('pointermove', function (e) {
+            if (!dragging) return;
+            const dx = e.clientX - lastX;
+            const dy = e.clientY - lastY;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            velocityX = dx * 0.012;
             targetYaw += velocityX;
-            velocityX *= 0.92;
+            targetPitch = Math.max(-0.42, Math.min(0.42, targetPitch + dy * 0.006));
+          });
+          function endDrag() {
+            dragging = false;
           }
-          yaw += (targetYaw - yaw) * 0.14;
-          pitch += (targetPitch - pitch) * 0.14;
-          pivot.rotation.y = yaw;
-          pivot.rotation.x = pitch;
-          renderer.render(scene, camera);
-        }
-        animate();
-      })();
+          dom.addEventListener('pointerup', endDrag);
+          dom.addEventListener('pointercancel', endDrag);
+
+          window.addEventListener('resize', function () {
+            const w = window.innerWidth;
+            const h = Math.max(1, window.innerHeight);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+          });
+
+          function animate() {
+            requestAnimationFrame(animate);
+            if (previewMode) {
+              targetYaw += 0.012;
+            } else if (!dragging && Math.abs(velocityX) > 0.0005) {
+              targetYaw += velocityX;
+              velocityX *= 0.92;
+            }
+            yaw += (targetYaw - yaw) * 0.14;
+            pitch += (targetPitch - pitch) * 0.14;
+            pivot.rotation.y = yaw;
+            pivot.rotation.x = pitch;
+            renderer.render(scene, camera);
+          }
+          animate();
+        })();
   </script>
 </body>
 

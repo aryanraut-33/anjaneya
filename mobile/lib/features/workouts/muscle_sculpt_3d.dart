@@ -432,7 +432,10 @@ class _ThreeJsSculptCanvasState extends State<_ThreeJsSculptCanvas> {
       final bundle = await _SculptAssetBundle.load();
       if (!mounted) return;
       _modelBase64 = bundle.modelBase64;
-      await controller.loadHtmlString(bundle.html);
+      await controller.loadHtmlString(
+        bundle.html,
+        baseUrl: 'https://anjaneya.local/',
+      );
     } catch (_) {
       // Gracefully keep fallback visual if asset bundle is unavailable.
     }
