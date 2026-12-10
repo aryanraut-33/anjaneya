@@ -308,7 +308,7 @@ class _ProfileBody extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: _ironSurface,
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
                             border: Border.all(color: _ironBorder, width: 1.1),
                           ),
                           child: IntrinsicHeight(
@@ -398,7 +398,7 @@ class _ProfileBody extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: _ironSurface,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
                         border: Border.all(color: _ironBorder, width: 1.1),
                       ),
                       child: IntrinsicHeight(
@@ -700,7 +700,7 @@ class _RuggedDrawerState extends State<_RuggedDrawer> {
     return Container(
       decoration: BoxDecoration(
         color: _ironSurface,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
         border: Border.all(
           color: _ironBorder,
           width: 1.1,
@@ -711,7 +711,7 @@ class _RuggedDrawerState extends State<_RuggedDrawer> {
         children: [
           InkWell(
             onTap: () => setState(() => _expanded = !_expanded),
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AnjaneyaSpace.md,
