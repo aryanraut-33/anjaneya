@@ -46,10 +46,17 @@ class NutritionTargets {
   }
 }
 
+/// Selects which single-key cloud stack runs as primary for BOTH STT and
+/// custom meal LLM parsing (for easy Gemini vs Groq A/B testing).
+enum AiProviderMode {
+  gemini,
+  groq,
+}
+
 /// Top-level application coordinator owning the local SQLite database,
-/// Sarvam AI Saaras primary + Groq Whisper v3 Turbo fallback (+ offline Whisper)
-/// STT service, deterministic workout/staple fast-path, BYOK Gemini 3.1
-/// Flash-Lite meal extraction queue, and rest timer engine.
+/// Google Gemini Transcribe 1 + Groq Whisper v3 Turbo (+ offline Whisper)
+/// STT service, deterministic workout/staple fast-path, Gemini / Groq meal
+/// extraction queue, and rest timer engine.
 class AppController extends ChangeNotifier {
   AppController({
     AppDatabase? database,
@@ -66,8 +73,11 @@ class AppController extends ChangeNotifier {
         _selectedDate = _stripTime(initialDate ?? (clock ?? DateTime.now)()) {
     this.sttService = sttService ??
         CloudFallbackSttService(
-          primary: SarvamSttClient(apiKeyProvider: () => _sarvamApiKey),
+          primary: GeminiTranscribeSttClient(
+            apiKeyProvider: () => _cloudApiKey,
+          ),
           fallback: GroqSttClient(apiKeyProvider: () => _groqApiKey),
+          preferFallback: () => _aiProviderMode == AiProviderMode.groq,
           offlineFallback: SherpaOnnxSttService(),
           offlineConfigProvider: () => SttModelConfig(
             kind: SttModelKind.whisper,
@@ -80,12 +90,13 @@ class AppController extends ChangeNotifier {
     restTimer = RestTimerController(alertSink: sink, database: db);
     _llmBackend = llmBackend ??
         FallbackCloudLlmBackend(
-          primary: GroqCloudLlmBackend(
-            apiKeyProvider: () => _groqApiKey,
-          ),
-          fallback: GeminiCloudLlmBackend(
+          primary: GeminiCloudLlmBackend(
             apiKeyProvider: () => _cloudApiKey,
           ),
+          fallback: GroqCloudLlmBackend(
+            apiKeyProvider: () => _groqApiKey,
+          ),
+          preferFallback: () => _aiProviderMode == AiProviderMode.groq,
         );
     extractionService = GemmaExtractionService(backend: _llmBackend);
     queue = ExtractionQueueService(
@@ -100,6 +111,7 @@ class AppController extends ChangeNotifier {
   static const String _prefSarvamApiKey = 'cloud_sarvam_api_key';
   static const String _prefGroqApiKey = 'cloud_groq_api_key';
   static const String _prefCloudApiKey = 'cloud_gemini_api_key';
+  static const String _prefAiProviderMode = 'ai_provider_mode';
   static const String _prefTimerSound = 'rest_timer_sound_enabled';
   static const String _prefTargetKcal = 'target_kcal';
   static const String _prefTargetProtein = 'target_protein_g';
@@ -126,6 +138,7 @@ class AppController extends ChangeNotifier {
   String _sarvamApiKey = '';
   String _groqApiKey = '';
   String _cloudApiKey = '';
+  AiProviderMode _aiProviderMode = AiProviderMode.gemini;
   bool _sttLoading = false;
   String? _sttError;
   String _sttModelDir = SttModelConfig.defaultWhisperDir;
@@ -151,14 +164,20 @@ class AppController extends ChangeNotifier {
     if (_weeklyReminderSnoozedDate == todayKey) return false;
     return profile.isWeeklyCheckInDue(_clock());
   }
+  AiProviderMode get aiProviderMode => _aiProviderMode;
   String get sarvamApiKey => _sarvamApiKey;
   bool get hasSarvamApiKey => _sarvamApiKey.trim().isNotEmpty;
   String get groqApiKey => _groqApiKey;
   bool get hasGroqApiKey => _groqApiKey.trim().isNotEmpty;
-  bool get hasCloudSttKey => hasSarvamApiKey || hasGroqApiKey;
+  bool get hasCloudSttKey => hasCloudApiKey || hasGroqApiKey;
   String get activeSttEngineLabel {
-    if (hasSarvamApiKey) return 'Sarvam Saaras v4';
-    if (hasGroqApiKey) return 'Groq Whisper v3 Turbo';
+    if (_aiProviderMode == AiProviderMode.groq) {
+      if (hasGroqApiKey) return 'Groq Whisper v3 Turbo';
+      if (hasCloudApiKey) return 'Gemini Transcribe 1';
+    } else {
+      if (hasCloudApiKey) return 'Gemini Transcribe 1';
+      if (hasGroqApiKey) return 'Groq Whisper v3 Turbo';
+    }
     return 'Whisper Base EN';
   }
 
@@ -207,6 +226,13 @@ class AppController extends ChangeNotifier {
     final savedKey = await db.getPreference(_prefCloudApiKey);
     if (savedKey != null) {
       _cloudApiKey = savedKey.trim();
+    }
+
+    final savedMode = await db.getPreference(_prefAiProviderMode);
+    if (savedMode == 'groq') {
+      _aiProviderMode = AiProviderMode.groq;
+    } else {
+      _aiProviderMode = AiProviderMode.gemini;
     }
 
     final savedSound = await db.getPreference(_prefTimerSound);
@@ -295,6 +321,13 @@ class AppController extends ChangeNotifier {
     } else {
       await db.setPreference(_prefGroqApiKey, _groqApiKey);
     }
+    notifyListeners();
+  }
+
+  Future<void> setAiProviderMode(AiProviderMode mode) async {
+    if (_aiProviderMode == mode) return;
+    _aiProviderMode = mode;
+    await db.setPreference(_prefAiProviderMode, mode.name);
     notifyListeners();
   }
 

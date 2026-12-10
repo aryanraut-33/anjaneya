@@ -196,7 +196,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
         setState(() {
           _isBusy = false;
           _lastTranscript = controller.sttError ??
-              'Add a Sarvam AI or Groq API key in Settings to enable voice logging.';
+              'Add a Gemini or Groq API key in Settings to enable voice logging.';
           _stripBadge = 'STT NOT READY';
           _stripStatus = _StripStatus.error;
         });

@@ -271,5 +271,93 @@ void main() {
       expect(groq.calls, 1);
       expect(offline.calls, 1);
     });
+
+    test('supports A/B switching via preferFallback between Gemini and Groq',
+        () async {
+      var preferGroq = false;
+      final gemini = _FakeCloudProvider(
+        modelLabel: 'Gemini (gemini-3.5-transcribe)',
+        isConfigured: true,
+        transcript: 'Gemini transcript',
+      );
+      final groq = _FakeCloudProvider(
+        modelLabel: 'Groq (whisper-large-v3-turbo)',
+        isConfigured: true,
+        transcript: 'Groq transcript',
+      );
+
+      final service = CloudFallbackSttService(
+        primary: gemini,
+        fallback: groq,
+        preferFallback: () => preferGroq,
+      );
+
+      final r1 = await service.transcribePcm16(samplePcm);
+      expect(r1.text, 'Gemini transcript');
+      expect(gemini.calls, 1);
+      expect(groq.calls, 0);
+
+      preferGroq = true;
+      final r2 = await service.transcribePcm16(samplePcm);
+      expect(r2.text, 'Groq transcript');
+      expect(gemini.calls, 1);
+      expect(groq.calls, 1);
+    });
+  });
+
+  test('GeminiTranscribeSttClient sends inline WAV and falls back on 404',
+      () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+
+    final requestedPaths = <String>[];
+    server.listen((req) async {
+      requestedPaths.add(req.uri.path);
+      final body = await utf8.decoder.bind(req).join();
+      expect(body, contains('audio/wav'));
+
+      if (req.uri.path.contains('gemini-3.5-transcribe')) {
+        req.response.statusCode = 404;
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(
+          jsonEncode({'error': {'message': 'model not found'}}),
+        );
+        await req.response.close();
+        return;
+      }
+
+      req.response.statusCode = 200;
+      req.response.headers.contentType = ContentType.json;
+      req.response.write(
+        jsonEncode({
+          'candidates': [
+            {
+              'content': {
+                'parts': [
+                  {'text': 'Lunch 2 chapati and 150 g paneer'},
+                ],
+              },
+            },
+          ],
+        }),
+      );
+      await req.response.close();
+    });
+
+    final client = GeminiTranscribeSttClient(
+      apiKeyProvider: () => 'AIza_test_key',
+      fallbackModelIds: const ['gemini-2.5-flash'],
+      endpointBase: Uri.parse('http://127.0.0.1:${server.port}/v1beta/models'),
+    );
+    addTearDown(client.dispose);
+
+    final wav = encodePcm16ToWav(Uint8List(320));
+    final result = await client.transcribeWav(wav, audioDurationMs: 10);
+
+    expect(requestedPaths.length, 2);
+    expect(requestedPaths.first, contains('gemini-3.5-transcribe'));
+    expect(requestedPaths.last, contains('gemini-2.5-flash'));
+    expect(result.text, 'Lunch 2 chapati and 150 g paneer');
+    expect(result.modelLabel, 'Gemini (gemini-2.5-flash)');
   });
 }

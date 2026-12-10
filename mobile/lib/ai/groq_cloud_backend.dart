@@ -249,22 +249,28 @@ class GroqCloudLlmBackend implements LocalLlmBackend {
   }
 }
 
-/// Routes meal extraction to [primary] (Groq) when configured, falling back
-/// automatically to [fallback] (Gemini) if primary is unconfigured or fails.
+/// Routes meal extraction between [primary] and [fallback], supporting dynamic
+/// A/B switching via [preferFallback] while keeping automatic failover intact.
 class FallbackCloudLlmBackend implements LocalLlmBackend {
   FallbackCloudLlmBackend({
     required this.primary,
     required this.fallback,
+    this.preferFallback,
   });
 
   final LocalLlmBackend primary;
   final LocalLlmBackend fallback;
+  final bool Function()? preferFallback;
+
+  bool get _useFallbackFirst => preferFallback?.call() ?? false;
+  LocalLlmBackend get _first => _useFallbackFirst ? fallback : primary;
+  LocalLlmBackend get _second => _useFallbackFirst ? primary : fallback;
 
   @override
   String get label {
-    if (primary.isReady) return primary.label;
-    if (fallback.isReady) return fallback.label;
-    return primary.label;
+    if (_first.isReady) return _first.label;
+    if (_second.isReady) return _second.label;
+    return _first.label;
   }
 
   @override
@@ -280,27 +286,30 @@ class FallbackCloudLlmBackend implements LocalLlmBackend {
   Future<String> generateRaw(String prompt, {int maxOutputTokens = 600}) async {
     if (!primary.isReady && !fallback.isReady) {
       throw const LlmParseException(
-        'Cloud Meal Parsing requires a Groq or Gemini API key in Settings.',
+        'Cloud Meal Parsing requires a Gemini or Groq API key in Settings.',
       );
     }
 
-    Object? primaryError;
-    if (primary.isReady) {
+    final first = _first;
+    final second = _second;
+
+    Object? firstError;
+    if (first.isReady) {
       try {
-        return await primary.generateRaw(
+        return await first.generateRaw(
           prompt,
           maxOutputTokens: maxOutputTokens,
         );
       } catch (e) {
-        primaryError = e;
+        firstError = e;
       }
     }
 
-    if (fallback.isReady) {
-      return fallback.generateRaw(prompt, maxOutputTokens: maxOutputTokens);
+    if (second.isReady) {
+      return second.generateRaw(prompt, maxOutputTokens: maxOutputTokens);
     }
 
-    throw primaryError!;
+    throw firstError!;
   }
 
   @override

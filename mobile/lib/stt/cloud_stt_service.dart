@@ -295,30 +295,214 @@ class GroqSttClient implements CloudSttProvider {
   }
 }
 
-/// Resilient multi-tier STT service:
-/// 1. **Primary**: Sarvam AI Saaras (`saaras:v4`) when Sarvam BYOK key is set.
-/// 2. **Fallback**: Groq `whisper-large-v3-turbo` when Sarvam is unconfigured
-///    or fails (network/timeout/API error) and Groq BYOK key is set.
-/// 3. **Offline Fallback**: Local Whisper Base EN (`int8`) when neither cloud
-///    provider succeeds and an offline model directory is installed on-device.
+/// Google Gemini Transcribe 1 REST STT client
+/// (`POST https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`).
+///
+/// Uses the user's Google AI Studio Gemini API key for both speech-to-text and
+/// meal parsing, trying `gemini-3.5-transcribe` first and automatically falling
+/// back to `gemini-transcribe-1` / `gemini-2.5-flash` on 404/429/5xx.
+class GeminiTranscribeSttClient implements CloudSttProvider {
+  GeminiTranscribeSttClient({
+    required this.apiKeyProvider,
+    this.modelId = 'gemini-3.5-transcribe',
+    this.fallbackModelIds = const [
+      'gemini-transcribe-1',
+      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
+    ],
+    this.timeout = const Duration(seconds: 20),
+    Uri? endpointBase,
+    HttpClient? httpClient,
+  })  : _endpointBase = endpointBase ??
+            Uri.parse('https://generativelanguage.googleapis.com/v1beta/models'),
+        _httpClient = httpClient ?? HttpClient();
+
+  final String Function() apiKeyProvider;
+  final String modelId;
+  final List<String> fallbackModelIds;
+  final Duration timeout;
+  final Uri _endpointBase;
+  final HttpClient _httpClient;
+
+  String? _cachedWorkingModelId;
+
+  @override
+  String get modelLabel => 'Gemini (${_cachedWorkingModelId ?? modelId})';
+
+  @override
+  bool get isConfigured => apiKeyProvider().trim().isNotEmpty;
+
+  @override
+  Future<SttTranscriptionResult> transcribeWav(
+    Uint8List wavBytes, {
+    required int audioDurationMs,
+  }) async {
+    final apiKey = apiKeyProvider().trim();
+    if (apiKey.isEmpty) {
+      throw const CloudSttException('Gemini API key is not configured.');
+    }
+
+    final sw = Stopwatch()..start();
+    final audioB64 = base64Encode(wavBytes);
+    final candidates = <String>{
+      ?_cachedWorkingModelId,
+      modelId,
+      ...fallbackModelIds,
+    }.toList();
+
+    CloudSttException? lastError;
+    for (final activeModel in candidates) {
+      final result = await _callModel(
+        model: activeModel,
+        apiKey: apiKey,
+        audioBase64: audioB64,
+      );
+      if (result.statusCode == 404 ||
+          result.statusCode == 429 ||
+          result.statusCode == 500 ||
+          result.statusCode == 502 ||
+          result.statusCode == 503 ||
+          result.statusCode == 504) {
+        if (result.statusCode == 404 && _cachedWorkingModelId == activeModel) {
+          _cachedWorkingModelId = null;
+        }
+        lastError = CloudSttException(
+          'Gemini STT error (${result.statusCode}): ${result.errorMessage}',
+          statusCode: result.statusCode,
+        );
+        continue;
+      }
+      if (result.statusCode < 200 || result.statusCode >= 300) {
+        throw CloudSttException(
+          'Gemini STT error (${result.statusCode}): ${result.errorMessage}',
+          statusCode: result.statusCode,
+        );
+      }
+      sw.stop();
+      _cachedWorkingModelId = activeModel;
+      return SttTranscriptionResult(
+        text: (result.text ?? '').trim(),
+        latencyMs: sw.elapsedMilliseconds,
+        audioDurationMs: audioDurationMs,
+        modelLabel: 'Gemini ($activeModel)',
+      );
+    }
+
+    throw lastError ??
+        const CloudSttException('Gemini STT error: no available model.');
+  }
+
+  Future<({int statusCode, String? text, String? errorMessage})> _callModel({
+    required String model,
+    required String apiKey,
+    required String audioBase64,
+  }) async {
+    final baseStr = _endpointBase.toString().replaceAll(RegExp(r'/+$'), '');
+    final uri = Uri.parse(
+      '$baseStr/$model:generateContent?key=${Uri.encodeQueryComponent(apiKey)}',
+    );
+    final request = await _httpClient.postUrl(uri).timeout(timeout);
+    request.headers.contentType = ContentType.json;
+
+    final body = jsonEncode({
+      'contents': [
+        {
+          'role': 'user',
+          'parts': [
+            {
+              'inline_data': {
+                'mime_type': 'audio/wav',
+                'data': audioBase64,
+              },
+            },
+            {
+              'text':
+                  'Transcribe this audio verbatim into plain English text for a fitness and nutrition log. Output ONLY the spoken words using standard digits for numbers (e.g. "set 2", "60 kg", "2 chapati"). Do not add commentary, quotes, or markdown.',
+            },
+          ],
+        },
+      ],
+      'generationConfig': {
+        'temperature': 0.0,
+        'maxOutputTokens': 256,
+      },
+    });
+    request.write(body);
+
+    final response = await request.close().timeout(timeout);
+    final rawBody =
+        await response.transform(utf8.decoder).join().timeout(timeout);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      return (
+        statusCode: response.statusCode,
+        text: null,
+        errorMessage: _extractError(rawBody),
+      );
+    }
+
+    final decoded = jsonDecode(rawBody);
+    if (decoded is! Map<String, dynamic>) {
+      throw const CloudSttException('Unexpected Gemini STT response shape.');
+    }
+    final candidates = decoded['candidates'];
+    if (candidates is! List || candidates.isEmpty) {
+      return (statusCode: response.statusCode, text: '', errorMessage: null);
+    }
+    final content = (candidates.first as Map?)?['content'];
+    final parts = content is Map ? content['parts'] : null;
+    if (parts is! List || parts.isEmpty) {
+      return (statusCode: response.statusCode, text: '', errorMessage: null);
+    }
+    final textBuf = StringBuffer();
+    for (final part in parts) {
+      if (part is Map && part['thought'] == true) continue;
+      if (part is Map && part['text'] is String) {
+        textBuf.write(part['text'] as String);
+      }
+    }
+    return (
+      statusCode: response.statusCode,
+      text: textBuf.toString().trim(),
+      errorMessage: null,
+    );
+  }
+
+  @override
+  Future<void> dispose() async {
+    _httpClient.close(force: true);
+  }
+}
+
+/// Resilient multi-tier STT service supporting dynamic A/B provider ordering:
+/// - Default: [primary] first (e.g. Gemini Transcribe 1), [fallback] second (Groq).
+/// - When [preferFallback] returns `true`: [fallback] first, [primary] second.
+/// - Offline fallback: local Whisper Base EN (`int8`) if installed on-device.
 class CloudFallbackSttService implements LocalSttService {
   CloudFallbackSttService({
     required this.primary,
     required this.fallback,
+    this.preferFallback,
     this.offlineFallback,
     this.offlineConfigProvider,
   });
 
   final CloudSttProvider primary;
   final CloudSttProvider fallback;
+  final bool Function()? preferFallback;
   final LocalSttService? offlineFallback;
   final SttModelConfig? Function()? offlineConfigProvider;
+
+  bool get _useFallbackFirst => preferFallback?.call() ?? false;
+
+  CloudSttProvider get _firstProvider => _useFallbackFirst ? fallback : primary;
+  CloudSttProvider get _secondProvider => _useFallbackFirst ? primary : fallback;
 
   bool get hasCloudProvider => primary.isConfigured || fallback.isConfigured;
 
   String get activeEngineLabel {
-    if (primary.isConfigured) return primary.modelLabel;
-    if (fallback.isConfigured) return fallback.modelLabel;
+    if (_firstProvider.isConfigured) return _firstProvider.modelLabel;
+    if (_secondProvider.isConfigured) return _secondProvider.modelLabel;
     return 'Whisper Base EN (Offline)';
   }
 
@@ -358,31 +542,34 @@ class CloudFallbackSttService implements LocalSttService {
     Uint8List getWav() =>
         wavBytes ??= encodePcm16ToWav(pcm16Bytes, sampleRate: sampleRate);
 
-    // Tier 1: Primary (Sarvam AI Saaras)
-    if (primary.isConfigured) {
+    final first = _firstProvider;
+    final second = _secondProvider;
+
+    // Tier 1: Active primary cloud STT provider
+    if (first.isConfigured) {
       try {
-        final result = await primary.transcribeWav(
+        final result = await first.transcribeWav(
           getWav(),
           audioDurationMs: audioDurationMs,
         );
-        if (result.text.trim().isNotEmpty || !fallback.isConfigured) {
+        if (result.text.trim().isNotEmpty || !second.isConfigured) {
           return result;
         }
-        errors.add('${primary.modelLabel}: empty transcript');
+        errors.add('${first.modelLabel}: empty transcript');
       } catch (e) {
-        errors.add('${primary.modelLabel}: $e');
+        errors.add('${first.modelLabel}: $e');
       }
     }
 
-    // Tier 2: Fallback (Groq whisper-large-v3-turbo)
-    if (fallback.isConfigured) {
+    // Tier 2: Secondary cloud STT fallback
+    if (second.isConfigured) {
       try {
-        return await fallback.transcribeWav(
+        return await second.transcribeWav(
           getWav(),
           audioDurationMs: audioDurationMs,
         );
       } catch (e) {
-        errors.add('${fallback.modelLabel}: $e');
+        errors.add('${second.modelLabel}: $e');
       }
     }
 
@@ -406,7 +593,7 @@ class CloudFallbackSttService implements LocalSttService {
       throw CloudSttException(errors.join(' · Fallback failed: '));
     }
     throw const CloudSttException(
-      'No speech recognition key configured. Add a Sarvam AI or Groq API key in Settings.',
+      'No speech recognition key configured. Add a Gemini or Groq API key in Settings.',
     );
   }
 
