@@ -38,13 +38,14 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
 
   (String badge, String message) _resolveFailureFeedback(String? errorNote) {
     final note = (errorNote ?? '').trim();
-    if (note.contains('Gemini API key')) {
+    if (note.contains('API key in Settings')) {
       return (
         'KEY NEEDED',
-        'Add your Gemini API key in Settings to log custom meals.',
+        'Add your Groq or Gemini API key in Settings to log custom meals.',
       );
     }
-    if (note.contains('Gemini Cloud API error')) {
+    if (note.contains('Groq Cloud API error') ||
+        note.contains('Gemini Cloud API error')) {
       final clean = note.replaceFirst('LlmParseException: ', '').trim();
       return ('API ERROR', clean);
     }
@@ -53,7 +54,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
         note.contains('Failed host lookup')) {
       return (
         'OFFLINE',
-        'No internet connection for Gemini meal parsing.',
+        'No internet connection for cloud meal parsing.',
       );
     }
     return ('NOT LOGGED', _templateFallbackMessage);

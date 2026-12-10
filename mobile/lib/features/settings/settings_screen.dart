@@ -218,15 +218,16 @@ class SettingsScreen extends StatelessWidget {
             ),
             const _Hairline(),
             _ActionRow(
-              title: 'Groq Key (Fallback STT)',
-              subtitle: 'Whisper Large v3 Turbo · Automatic fallback',
+              title: 'Groq API Key (BYOK)',
+              subtitle: 'Whisper v3 Turbo STT + Llama 3.3 Meal LLM',
               trailing: _maskApiKey(controller.groqApiKey),
               accentTrailing: controller.hasGroqApiKey,
+              dangerTrailing: !controller.hasMealLlmKey,
               onTap: () => _editApiKeyDialog(
                 context,
                 title: 'Groq API Key (BYOK)',
                 description:
-                    'Stored locally on this phone only. Used automatically if Sarvam AI is unavailable.',
+                    'Stored locally on this phone only. Powers non-staple meal parsing (Llama 3.3) and automatic STT fallback.',
                 hintText: 'Paste your Groq API key (gsk_...)',
                 currentValue: controller.groqApiKey,
                 onSave: controller.setGroqApiKey,
@@ -234,16 +235,15 @@ class SettingsScreen extends StatelessWidget {
             ),
             const _Hairline(),
             _ActionRow(
-              title: 'Gemini API Key (BYOK)',
-              subtitle: 'Gemini 3.1 Flash-Lite · Non-staple meals only',
+              title: 'Gemini API Key (Optional)',
+              subtitle: 'Gemini 3.1 Flash-Lite · Meal LLM fallback',
               trailing: _maskApiKey(controller.cloudApiKey),
               accentTrailing: controller.hasCloudApiKey,
-              dangerTrailing: !controller.hasCloudApiKey,
               onTap: () => _editApiKeyDialog(
                 context,
                 title: 'Gemini API Key (BYOK)',
                 description:
-                    'Stored locally on this phone only. Used strictly for complex / non-staple meals via Gemini 3.1 Flash-Lite.',
+                    'Stored locally on this phone only. Optional fallback for non-staple meals if Groq is unavailable.',
                 hintText: 'Paste your Google AI Studio key',
                 currentValue: controller.cloudApiKey,
                 onSave: controller.setCloudApiKey,

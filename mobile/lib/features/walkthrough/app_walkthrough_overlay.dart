@@ -67,7 +67,7 @@ class AppWalkthroughOverlay extends StatefulWidget {
       eyebrow: 'SETUP · SETTINGS',
       title: 'Add Your API Keys',
       description:
-          'Tap the gear icon on Home to add your Sarvam AI or Groq key for fast voice transcription, and your Gemini key for meal macros. All keys stay privately on your phone.',
+          'Tap the gear icon on Home to add your Sarvam AI or Groq key for voice transcription and meal macros (with optional Gemini fallback). All keys stay privately on your phone.',
       icon: Icons.key_outlined,
       anchorBottom: false,
       actionLabel: 'Open Settings',

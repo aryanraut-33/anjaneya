@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../ai/gemini_cloud_backend.dart';
 import '../../ai/gemma_engine_service.dart';
+import '../../ai/groq_cloud_backend.dart';
 import '../../features/profile/user_profile.dart';
 import '../../features/queue/extraction_queue_service.dart';
 import '../../features/timer/android_rest_alert_sink.dart';
@@ -78,8 +79,13 @@ class AppController extends ChangeNotifier {
     final sink = restAlertSink ?? AndroidRestAlertSink();
     restTimer = RestTimerController(alertSink: sink, database: db);
     _llmBackend = llmBackend ??
-        GeminiCloudLlmBackend(
-          apiKeyProvider: () => _cloudApiKey,
+        FallbackCloudLlmBackend(
+          primary: GroqCloudLlmBackend(
+            apiKeyProvider: () => _groqApiKey,
+          ),
+          fallback: GeminiCloudLlmBackend(
+            apiKeyProvider: () => _cloudApiKey,
+          ),
         );
     extractionService = GemmaExtractionService(backend: _llmBackend);
     queue = ExtractionQueueService(
@@ -158,6 +164,7 @@ class AppController extends ChangeNotifier {
 
   String get cloudApiKey => _cloudApiKey;
   bool get hasCloudApiKey => _cloudApiKey.trim().isNotEmpty;
+  bool get hasMealLlmKey => hasGroqApiKey || hasCloudApiKey;
   bool get isSttLoading => _sttLoading;
   bool get isSttReady => sttService.isInitialized;
   String? get sttError => _sttError;
