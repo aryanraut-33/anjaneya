@@ -275,13 +275,11 @@ class _AnjaneyaPosterCanvas extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                // Sculpted silhouette with glowing gold trained zones
+                // Real ZBrush 3D sculpt composite (front only, or front + back
+                // when any posterior muscle group is targeted).
                 Expanded(
                   child: Center(
-                    child: CustomPaint(
-                      size: const Size(126, 175),
-                      painter: _PosterAnatomyPainter(muscles: muscles),
-                    ),
+                    child: _PosterSculptComposite(muscles: muscles),
                   ),
                 ),
                 if (activeLabels.isNotEmpty) ...[
@@ -401,129 +399,110 @@ class _AnjaneyaPosterCanvas extends StatelessWidget {
   }
 }
 
-/// Minimalist geometric anatomy silhouette for the 9:16 share card, illuminating
-/// trained muscle zones in luminous burnished gold.
-class _PosterAnatomyPainter extends CustomPainter {
-  const _PosterAnatomyPainter({required this.muscles});
+/// Composites the real ZBrush front sculpt (and back sculpt side-by-side
+/// only when back-facing muscles are targeted) with burnished-gold muscle
+/// activation overlays.
+class _PosterSculptComposite extends StatelessWidget {
+  const _PosterSculptComposite({required this.muscles});
 
   final Map<MuscleGroup, double> muscles;
 
+  static const Set<MuscleGroup> _backMuscles = {
+    MuscleGroup.back,
+    MuscleGroup.triceps,
+    MuscleGroup.hamstrings,
+    MuscleGroup.calves,
+  };
+
   @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final h = size.height;
+  Widget build(BuildContext context) {
+    final showBack = _backMuscles.any((g) => (muscles[g] ?? 0) > 0);
 
-    final basePaint = Paint()
-      ..color = const Color(0xFF222530)
-      ..style = PaintingStyle.fill;
+    final frontLayers = <(MuscleGroup, String)>[
+      (MuscleGroup.chest, 'assets/images/sculpt_front_chest.png'),
+      (MuscleGroup.shoulders, 'assets/images/sculpt_front_shoulders.png'),
+      (MuscleGroup.core, 'assets/images/sculpt_front_core.png'),
+      (MuscleGroup.biceps, 'assets/images/sculpt_front_biceps.png'),
+      (MuscleGroup.quads, 'assets/images/sculpt_front_quads.png'),
+    ];
 
-    Paint zonePaint(MuscleGroup group) {
-      final intensity = muscles[group] ?? 0.0;
-      if (intensity <= 0) return basePaint;
-      return Paint()
-        ..color = Color.lerp(
-          const Color(0xFF3A3228),
-          AnjaneyaColors.accent,
-          intensity.clamp(0.4, 1.0),
-        )!
-        ..maskFilter = const MaskFilter.blur(BlurStyle.solid, 2);
+    final backLayers = <(MuscleGroup, String)>[
+      (MuscleGroup.back, 'assets/images/sculpt_back_back.png'),
+      (MuscleGroup.shoulders, 'assets/images/sculpt_back_shoulders.png'),
+      (MuscleGroup.triceps, 'assets/images/sculpt_back_triceps.png'),
+      (MuscleGroup.hamstrings, 'assets/images/sculpt_back_hamstrings.png'),
+      (MuscleGroup.calves, 'assets/images/sculpt_back_calves.png'),
+    ];
+
+    Widget buildFigure(String baseAsset, List<(MuscleGroup, String)> overlays) {
+      return AspectRatio(
+        aspectRatio: 560 / 760,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(baseAsset, fit: BoxFit.contain),
+            for (final (group, asset) in overlays)
+              if ((muscles[group] ?? 0) > 0)
+                Opacity(
+                  opacity: muscles[group]!.clamp(0.45, 1.0),
+                  child: Image.asset(asset, fit: BoxFit.contain),
+                ),
+          ],
+        ),
+      );
     }
 
-    // Head
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(cx, h * 0.10), width: 20, height: 24),
-      basePaint,
-    );
+    if (!showBack) {
+      return buildFigure('assets/images/sculpt_front_base.png', frontLayers);
+    }
 
-    // Shoulders
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(cx - 26, h * 0.24), width: 18, height: 15),
-      zonePaint(MuscleGroup.shoulders),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(cx + 26, h * 0.24), width: 18, height: 15),
-      zonePaint(MuscleGroup.shoulders),
-    );
-
-    // Chest / Upper Torso
-    final torsoRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset(cx, h * 0.29), width: 42, height: 24),
-      const Radius.circular(10),
-    );
-    canvas.drawRRect(
-      torsoRect,
-      (muscles[MuscleGroup.chest] ?? 0) >= (muscles[MuscleGroup.back] ?? 0)
-          ? zonePaint(MuscleGroup.chest)
-          : zonePaint(MuscleGroup.back),
-    );
-
-    // Core
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx, h * 0.43), width: 32, height: 28),
-        const Radius.circular(8),
-      ),
-      zonePaint(MuscleGroup.core),
-    );
-
-    // Arms (Biceps / Triceps)
-    final armPaint = (muscles[MuscleGroup.biceps] ?? 0) >=
-            (muscles[MuscleGroup.triceps] ?? 0)
-        ? zonePaint(MuscleGroup.biceps)
-        : zonePaint(MuscleGroup.triceps);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx - 33, h * 0.39), width: 11, height: 38),
-        const Radius.circular(6),
-      ),
-      armPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx + 33, h * 0.39), width: 11, height: 38),
-        const Radius.circular(6),
-      ),
-      armPaint,
-    );
-
-    // Quads / Hamstrings
-    final legPaint = (muscles[MuscleGroup.quads] ?? 0) >=
-            (muscles[MuscleGroup.hamstrings] ?? 0)
-        ? zonePaint(MuscleGroup.quads)
-        : zonePaint(MuscleGroup.hamstrings);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx - 12, h * 0.65), width: 16, height: 42),
-        const Radius.circular(8),
-      ),
-      legPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx + 12, h * 0.65), width: 16, height: 42),
-        const Radius.circular(8),
-      ),
-      legPaint,
-    );
-
-    // Calves
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx - 12, h * 0.87), width: 12, height: 30),
-        const Radius.circular(6),
-      ),
-      zonePaint(MuscleGroup.calves),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx + 12, h * 0.87), width: 12, height: 30),
-        const Radius.circular(6),
-      ),
-      zonePaint(MuscleGroup.calves),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            children: [
+              Expanded(
+                child: buildFigure(
+                  'assets/images/sculpt_front_base.png',
+                  frontLayers,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'FRONT',
+                style: AnjaneyaTypography.microLabel.copyWith(
+                  fontSize: 7,
+                  letterSpacing: 1.0,
+                  color: AnjaneyaColors.textSubtle,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            children: [
+              Expanded(
+                child: buildFigure(
+                  'assets/images/sculpt_back_base.png',
+                  backLayers,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'BACK',
+                style: AnjaneyaTypography.microLabel.copyWith(
+                  fontSize: 7,
+                  letterSpacing: 1.0,
+                  color: AnjaneyaColors.textSubtle,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
-
-  @override
-  bool shouldRepaint(covariant _PosterAnatomyPainter oldDelegate) =>
-      oldDelegate.muscles != muscles;
 }
