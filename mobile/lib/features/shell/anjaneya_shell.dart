@@ -10,9 +10,11 @@ import '../../core/theme/date_formatters.dart';
 import '../capture/log_and_rest_screen.dart';
 import '../home/home_screen.dart';
 import '../meals/meals_screen.dart';
+import '../profile/profile_screen.dart';
 import '../settings/settings_screen.dart';
 import '../staples/staples_screen.dart';
 import '../timer/rest_timer_controller.dart';
+import '../walkthrough/app_walkthrough_overlay.dart';
 import '../workouts/workouts_screen.dart';
 
 /// Smoothly damped 1-page-per-swipe physics with soft cushion edges.
@@ -187,86 +189,112 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
     );
   }
 
+  void _openProfile(BuildContext context) {
+    final controller = AppScope.of(context);
+    Navigator.of(context).push(
+      _liquidRoute(
+        AppScope(
+          controller: controller,
+          child: ProfileScreen(
+            onReplayWalkthrough: () => controller.restartWalkthrough(),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = AppScope.of(context);
     final activeTab = controller.activeTabIndex;
     final timer = controller.restTimer;
 
-    return Scaffold(
-      backgroundColor: AnjaneyaColors.background,
-      body: Column(
-        children: [
-          Expanded(
-            child: Stack(
-              children: [
-                PageView(
-                  controller: _pageController,
-                  physics: const _FluidPageScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
-                  onPageChanged: (index) {
-                    if (!_isAnimatingTab) {
-                      controller.setActiveTab(index);
-                    }
-                  },
+    return Stack(
+      children: [
+        Scaffold(
+          backgroundColor: AnjaneyaColors.background,
+          body: Column(
+            children: [
+              Expanded(
+                child: Stack(
                   children: [
-                    _buildFluidPage(
-                      0,
-                      HomeScreen(
-                        onOpenSettings: () => _openSettings(context),
-                        onOpenLogAndRest: () => _openLogAndRest(context),
-                        onOpenWorkouts: () => _selectTab(controller, 1),
+                    PageView(
+                      controller: _pageController,
+                      physics: const _FluidPageScrollPhysics(
+                        parent: BouncingScrollPhysics(),
                       ),
+                      onPageChanged: (index) {
+                        if (!_isAnimatingTab) {
+                          controller.setActiveTab(index);
+                        }
+                      },
+                      children: [
+                        _buildFluidPage(
+                          0,
+                          HomeScreen(
+                            onOpenSettings: () => _openSettings(context),
+                            onOpenProfile: () => _openProfile(context),
+                            onOpenLogAndRest: () => _openLogAndRest(context),
+                            onOpenWorkouts: () => _selectTab(controller, 1),
+                          ),
+                        ),
+                        _buildFluidPage(
+                          1,
+                          WorkoutsScreen(
+                            onOpenLogAndRest: () => _openLogAndRest(context),
+                          ),
+                        ),
+                        _buildFluidPage(
+                          2,
+                          MealsScreen(
+                            onOpenLogAndRest: () => _openLogAndRest(context),
+                          ),
+                        ),
+                        _buildFluidPage(3, const StaplesScreen()),
+                      ],
                     ),
-                    _buildFluidPage(
-                      1,
-                      WorkoutsScreen(
-                        onOpenLogAndRest: () => _openLogAndRest(context),
+                    if (timer.isRunning || timer.isAlarmRinging)
+                      Positioned(
+                        left: AnjaneyaSpace.lg,
+                        right: AnjaneyaSpace.lg,
+                        bottom: 12,
+                        child: Center(
+                          child: _ActiveTimerFloatingPill(
+                            timer: timer,
+                            onTap: () => _openLogAndRest(context),
+                          ),
+                        ),
                       ),
-                    ),
-                    _buildFluidPage(
-                      2,
-                      MealsScreen(
-                        onOpenLogAndRest: () => _openLogAndRest(context),
-                      ),
-                    ),
-                    _buildFluidPage(3, const StaplesScreen()),
                   ],
                 ),
-                if (timer.isRunning || timer.isAlarmRinging)
-                  Positioned(
-                    left: AnjaneyaSpace.lg,
-                    right: AnjaneyaSpace.lg,
-                    bottom: 12,
-                    child: Center(
-                      child: _ActiveTimerFloatingPill(
-                        timer: timer,
-                        onTap: () => _openLogAndRest(context),
-                      ),
-                    ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AnjaneyaSpace.md,
+                    AnjaneyaSpace.xs,
+                    AnjaneyaSpace.md,
+                    AnjaneyaSpace.md,
                   ),
-              ],
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AnjaneyaSpace.md,
-                AnjaneyaSpace.xs,
-                AnjaneyaSpace.md,
-                AnjaneyaSpace.md,
+                  child: _FloatingCapsuleDock(
+                    activeTab: activeTab,
+                    onSelectTab: (index) => _selectTab(controller, index),
+                    onOpenLogAndRest: () => _openLogAndRest(context),
+                  ),
+                ),
               ),
-              child: _FloatingCapsuleDock(
-                activeTab: activeTab,
-                onSelectTab: (index) => _selectTab(controller, index),
-                onOpenLogAndRest: () => _openLogAndRest(context),
-              ),
-            ),
+            ],
           ),
-        ],
-      ),
+        ),
+        if (controller.shouldShowWalkthrough)
+          AppWalkthroughOverlay(
+            onSelectTab: (index) => _selectTab(controller, index),
+            onOpenSettings: () => _openSettings(context),
+            onOpenProfile: () => _openProfile(context),
+            onFinish: () => controller.completeWalkthrough(),
+          ),
+      ],
     );
   }
 }

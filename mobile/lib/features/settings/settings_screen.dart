@@ -335,6 +335,20 @@ class SettingsScreen extends StatelessWidget {
                     controller.updateNutritionTargets(targets.copyWith(fatG: v)),
               ),
             ),
+            const SizedBox(height: AnjaneyaSpace.lg),
+            const _SectionLabel('GUIDE'),
+            _ActionRow(
+              title: 'App Walkthrough',
+              subtitle: 'Replay the guided tour across all screens',
+              trailing: 'Start',
+              accentTrailing: true,
+              onTap: () async {
+                await controller.restartWalkthrough();
+                if (context.mounted) {
+                  Navigator.of(context).pop();
+                }
+              },
+            ),
           ],
         ),
       ),

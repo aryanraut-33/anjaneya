@@ -5,6 +5,7 @@ import '../../core/services/app_controller.dart';
 import '../../core/theme/anjaneya_tokens.dart';
 import '../../core/theme/anjaneya_widgets.dart';
 import '../../core/theme/date_formatters.dart';
+import '../profile/weekly_checkin_sheet.dart';
 import '../workouts/history_calendar_sheet.dart';
 
 /// Locked Figma `Anjaneya — Home` dashboard (`01-home.png`).
@@ -20,11 +21,13 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.onOpenSettings,
+    required this.onOpenProfile,
     required this.onOpenLogAndRest,
     required this.onOpenWorkouts,
   });
 
   final VoidCallback onOpenSettings;
+  final VoidCallback onOpenProfile;
   final VoidCallback onOpenLogAndRest;
   final VoidCallback onOpenWorkouts;
 
@@ -59,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
               selectedDate: selectedDate,
               onPickDate: () => showHistoryCalendarSheet(context),
               onOpenSettings: widget.onOpenSettings,
+              onOpenProfile: widget.onOpenProfile,
             ),
           ),
           Expanded(
@@ -125,6 +129,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           AnjaneyaSpace.xl,
                         ),
                         children: [
+                          if (controller.isWeeklyCheckInDue) ...[
+                            WeeklyCheckInBanner(
+                              onLogNow: () => showWeeklyCheckInSheet(context),
+                              onSnooze: () =>
+                                  controller.snoozeWeeklyReminderToday(),
+                            ),
+                            const SizedBox(height: AnjaneyaSpace.md),
+                          ],
                           AnjaneyaHeroCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -235,11 +247,13 @@ class _HomeHeader extends StatelessWidget {
     required this.selectedDate,
     required this.onPickDate,
     required this.onOpenSettings,
+    required this.onOpenProfile,
   });
 
   final DateTime selectedDate;
   final VoidCallback onPickDate;
   final VoidCallback onOpenSettings;
+  final VoidCallback onOpenProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -357,6 +371,44 @@ class _HomeHeader extends StatelessWidget {
             Icons.settings_outlined,
             size: 22,
             color: AnjaneyaColors.textSecondary,
+          ),
+        ),
+        const SizedBox(width: 2),
+        Tooltip(
+          message: 'Profile and progress',
+          child: InkWell(
+            key: const Key('home_profile_button'),
+            onTap: onOpenProfile,
+            borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AnjaneyaColors.accentTint,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AnjaneyaColors.accent.withValues(alpha: 0.5),
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: controller.userProfile != null
+                    ? Text(
+                        controller.userProfile!.initials,
+                        style: AnjaneyaTypography.microLabel.copyWith(
+                          color: AnjaneyaColors.accent,
+                          fontSize: 10.5,
+                          letterSpacing: 0,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.person_outline_rounded,
+                        size: 16,
+                        color: AnjaneyaColors.accent,
+                      ),
+              ),
+            ),
           ),
         ),
       ],
