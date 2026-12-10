@@ -6,7 +6,6 @@ import '../../core/theme/anjaneya_tokens.dart';
 import '../../core/theme/date_formatters.dart';
 import '../benchmark/benchmark_screen.dart';
 import '../queue/extraction_queue_service.dart';
-import '../queue/needs_review_sheet.dart';
 
 /// Minimal, borderless Settings screen separated strictly by razor-thin
 /// hairlines and quiet uppercase section labels.
@@ -186,51 +185,36 @@ class SettingsScreen extends StatelessWidget {
               stream: controller.db.watchPendingVoiceLogs(),
               builder: (context, pendingSnap) {
                 final pendingCount = pendingSnap.data?.length ?? 0;
-                return StreamBuilder<List<RawVoiceLog>>(
-                  stream: controller.db.watchNeedsReviewLogs(),
-                  builder: (context, reviewSnap) {
-                    final reviewCount = reviewSnap.data?.length ?? 0;
-                    final isAuto =
-                        controller.queue.mode == QueueMode.autoProcess;
-                    final isProcessing = controller.queue.isProcessing;
+                final isAuto =
+                    controller.queue.mode == QueueMode.autoProcess;
+                final isProcessing = controller.queue.isProcessing;
 
-                    return Column(
-                      children: [
-                        _ToggleRow(
-                          title: 'Auto-Process After Dictation',
-                          subtitle: isAuto
-                              ? 'Workouts & staples instant; meals via Gemini'
-                              : 'Queues logs until manual sync',
-                          value: isAuto,
-                          onChanged: (v) => controller.queue.setMode(
-                            v ? QueueMode.autoProcess : QueueMode.manualBatch,
-                          ),
-                        ),
-                        const _Hairline(),
-                        _ActionRow(
-                          title: 'Process Queue',
-                          trailing: isProcessing
-                              ? 'Parsing...'
-                              : pendingCount > 0
-                                  ? '$pendingCount pending'
-                                  : 'Up to date',
-                          accentTrailing: isProcessing || pendingCount > 0,
-                          onTap: isProcessing
-                              ? null
-                              : () => controller.processQueueNow(),
-                        ),
-                        if (reviewCount > 0) ...[
-                          const _Hairline(),
-                          _ActionRow(
-                            title: 'Needs Review',
-                            trailing: '$reviewCount',
-                            accentTrailing: true,
-                            onTap: () => showNeedsReviewSheet(context),
-                          ),
-                        ],
-                      ],
-                    );
-                  },
+                return Column(
+                  children: [
+                    _ToggleRow(
+                      title: 'Auto-Process After Dictation',
+                      subtitle: isAuto
+                          ? 'Workouts & staples instant; meals via Gemini'
+                          : 'Queues logs until manual sync',
+                      value: isAuto,
+                      onChanged: (v) => controller.queue.setMode(
+                        v ? QueueMode.autoProcess : QueueMode.manualBatch,
+                      ),
+                    ),
+                    const _Hairline(),
+                    _ActionRow(
+                      title: 'Process Queue',
+                      trailing: isProcessing
+                          ? 'Parsing...'
+                          : pendingCount > 0
+                              ? '$pendingCount pending'
+                              : 'Up to date',
+                      accentTrailing: isProcessing || pendingCount > 0,
+                      onTap: isProcessing
+                          ? null
+                          : () => controller.processQueueNow(),
+                    ),
+                  ],
                 );
               },
             ),

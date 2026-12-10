@@ -129,7 +129,9 @@ void main() {
 
       await tester.tap(find.text('LOG'));
       await tester.pumpAndSettle();
-      expect(find.text('LOG & REST'), findsOneWidget);
+      expect(find.text('LOG'), findsWidgets);
+      expect(find.text('ALL PARSED'), findsNothing);
+      expect(find.text('LOG & REST'), findsNothing);
       expect(find.text('HOLD TO DICTATE SET OR MEAL'), findsOneWidget);
 
       await tester.tap(find.text('75s'));
@@ -142,7 +144,7 @@ void main() {
       expect(controller.restTimer.activeMode, RestTimerMode.exercise100);
       expect(controller.restTimer.isRunning, isTrue);
 
-      await tester.tap(find.byTooltip('Close Log and Rest'));
+      await tester.tap(find.byTooltip('Close Log'));
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.textContaining('EXERCISE RELAX · 01:'), findsOneWidget);

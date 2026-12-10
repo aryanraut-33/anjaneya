@@ -8,7 +8,6 @@ import '../../core/theme/date_formatters.dart';
 import '../capture/log_and_rest_screen.dart';
 import '../home/home_screen.dart';
 import '../meals/meals_screen.dart';
-import '../queue/needs_review_sheet.dart';
 import '../settings/settings_screen.dart';
 import '../staples/staples_screen.dart';
 import '../timer/rest_timer_controller.dart';
@@ -50,9 +49,7 @@ class AnjaneyaShell extends StatelessWidget {
       _liquidRoute(
         AppScope(
           controller: controller,
-          child: LogAndRestScreen(
-            onOpenNeedsReview: () => showNeedsReviewSheet(context),
-          ),
+          child: const LogAndRestScreen(),
         ),
       ),
     );
@@ -87,7 +84,6 @@ class AnjaneyaShell extends StatelessWidget {
                 onOpenSettings: () => _openSettings(context),
                 onOpenLogAndRest: () => _openLogAndRest(context),
                 onOpenWorkouts: () => controller.setActiveTab(1),
-                onOpenNeedsReview: () => showNeedsReviewSheet(context),
               ),
               WorkoutsScreen(
                 onOpenLogAndRest: () => _openLogAndRest(context),

@@ -238,6 +238,11 @@ class AppDatabase extends _$AppDatabase {
         .get();
   }
 
+  Future<RawVoiceLog?> getVoiceLogById(int logId) {
+    return (select(rawVoiceLogs)..where((t) => t.id.equals(logId)))
+        .getSingleOrNull();
+  }
+
   Stream<List<RawVoiceLog>> watchPendingVoiceLogs() {
     return (select(rawVoiceLogs)
           ..where(

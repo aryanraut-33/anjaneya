@@ -20,6 +20,8 @@ abstract final class _Primitives {
 
   static const Color danger400 = Color(0xFFE07A68);
   static const Color dangerTint = Color(0x1FE07A68);
+
+  static const Color success400 = Color(0xFF52C482);
 }
 
 abstract final class AnjaneyaColors {
@@ -50,6 +52,7 @@ abstract final class AnjaneyaColors {
 
   static const Color danger = _Primitives.danger400;
   static const Color dangerTint = _Primitives.dangerTint;
+  static const Color success = _Primitives.success400;
 }
 
 abstract final class AnjaneyaSpace {

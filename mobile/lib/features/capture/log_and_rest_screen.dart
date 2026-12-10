@@ -9,35 +9,40 @@ import '../../core/services/app_controller.dart';
 import '../../core/theme/anjaneya_tokens.dart';
 import '../../core/theme/date_formatters.dart';
 import '../../stt/ptt_audio_recorder.dart';
+import '../queue/extraction_queue_service.dart';
 import '../timer/rest_timer_controller.dart';
 
-/// Locked Figma `Anjaneya — Log and Reset` screen (`10-log-and-reset.png`).
-///
-/// Combines:
-/// - `75s` Set Rest & `100s` Exercise Relax countdown ring with exact staged cues
-/// - Centre Tap-and-Hold Push-to-Talk microphone puck wired to Whisper Base EN (`int8`)
-/// - Concurrent PTT + Rest Timer support (haptic-only cues while mic is held)
-/// - Live transcript confirmation strip + non-blocking Gemma 4 E2B queue status pill
-class LogAndRestScreen extends StatefulWidget {
-  const LogAndRestScreen({
-    super.key,
-    required this.onOpenNeedsReview,
-  });
+enum _StripStatus {
+  idle,
+  listening,
+  parsing,
+  logged,
+  neutral,
+  error,
+}
 
-  final VoidCallback onOpenNeedsReview;
+/// Minimal Log & Rest capture screen:
+/// - `75s` Set Rest & `100s` Exercise Relax countdown ring with staged cues
+/// - Centre Tap-and-Hold Push-to-Talk microphone puck
+/// - Minimal inline status strip (`PARSING` -> `LOGGED` with green tick)
+class LogAndRestScreen extends StatefulWidget {
+  const LogAndRestScreen({super.key});
 
   @override
   State<LogAndRestScreen> createState() => _LogAndRestScreenState();
 }
 
 class _LogAndRestScreenState extends State<LogAndRestScreen> {
+  static const String _templateFallbackMessage =
+      'Speech not logged properly. Follow the workout or diet log template.';
+
   bool _isHoldingMic = false;
-  bool _isTranscribing = false;
+  bool _isBusy = false;
   int _holdElapsedSeconds = 0;
   Timer? _holdTicker;
   String? _lastTranscript;
-  String _stripBadge = 'READY';
-  bool _stripIsError = false;
+  String _stripBadge = '';
+  _StripStatus _stripStatus = _StripStatus.idle;
   bool _prewarmStarted = false;
 
   @override
@@ -64,7 +69,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
   }
 
   Future<void> _onMicPointerDown(AppController controller) async {
-    if (_isHoldingMic || _isTranscribing) return;
+    if (_isHoldingMic || _isBusy) return;
     await HapticFeedback.mediumImpact();
 
     controller.restTimer.setMicRecording(true);
@@ -78,9 +83,9 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
     if (!started) {
       controller.restTimer.setMicRecording(false);
       setState(() {
-        _lastTranscript = 'Microphone permission is required for offline dictation.';
+        _lastTranscript = 'Microphone permission is required for dictation.';
         _stripBadge = 'MIC DENIED';
-        _stripIsError = true;
+        _stripStatus = _StripStatus.error;
       });
       return;
     }
@@ -90,7 +95,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
       _isHoldingMic = true;
       _holdElapsedSeconds = 0;
       _stripBadge = 'LISTENING';
-      _stripIsError = false;
+      _stripStatus = _StripStatus.listening;
     });
 
     _holdTicker = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -123,7 +128,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
       setState(() {
         _lastTranscript = 'Hold the mic button while speaking (> 0.35s).';
         _stripBadge = 'TOO SHORT';
-        _stripIsError = false;
+        _stripStatus = _StripStatus.neutral;
       });
       return;
     }
@@ -137,9 +142,9 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
     await HapticFeedback.lightImpact();
 
     setState(() {
-      _isTranscribing = true;
-      _stripBadge = 'TRANSCRIBING';
-      _stripIsError = false;
+      _isBusy = true;
+      _stripBadge = 'PARSING';
+      _stripStatus = _StripStatus.parsing;
     });
 
     try {
@@ -147,11 +152,11 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
       if (!ready) {
         if (!mounted) return;
         setState(() {
-          _isTranscribing = false;
+          _isBusy = false;
           _lastTranscript = controller.sttError ??
               'Add a Sarvam AI or Groq API key in Settings (or install offline Whisper).';
           _stripBadge = 'STT NOT READY';
-          _stripIsError = true;
+          _stripStatus = _StripStatus.error;
         });
         return;
       }
@@ -164,12 +169,20 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
       if (transcript.isEmpty) {
         if (!mounted) return;
         setState(() {
-          _isTranscribing = false;
-          _lastTranscript = 'No speech detected. Try holding closer and speaking clearly.';
-          _stripBadge = 'EMPTY';
-          _stripIsError = false;
+          _isBusy = false;
+          _lastTranscript = _templateFallbackMessage;
+          _stripBadge = 'NOT LOGGED';
+          _stripStatus = _StripStatus.error;
         });
         return;
+      }
+
+      if (mounted) {
+        setState(() {
+          _lastTranscript = '"$transcript"';
+          _stripBadge = 'PARSING';
+          _stripStatus = _StripStatus.parsing;
+        });
       }
 
       // Anchor captured timestamp to the user's selected date when viewing a
@@ -182,27 +195,51 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
           ? now
           : DateTime(sel.year, sel.month, sel.day, now.hour, now.minute);
 
-      await controller.queue.enqueueTranscript(
+      final logId = await controller.queue.enqueueTranscript(
         rawTranscript: transcript,
         sttModel: sttResult.modelLabel,
         sttLatencyMs: sttResult.latencyMs,
         capturedAt: capturedAt,
       );
 
-      if (!mounted) return;
-      setState(() {
-        _isTranscribing = false;
-        _lastTranscript = '"$transcript"';
-        _stripBadge = 'SAVED';
-        _stripIsError = false;
-      });
+      if (controller.queue.mode == QueueMode.autoProcess) {
+        await controller.queue.processPending();
+        final savedLog = await controller.db.getVoiceLogById(logId);
+        final didLog = savedLog?.parseStatus == VoiceLogStatus.parsed;
+
+        if (!didLog) {
+          await controller.db.deleteVoiceLog(logId);
+        }
+
+        if (!mounted) return;
+        setState(() {
+          _isBusy = false;
+          if (didLog) {
+            _lastTranscript = '"$transcript"';
+            _stripBadge = 'LOGGED';
+            _stripStatus = _StripStatus.logged;
+          } else {
+            _lastTranscript = _templateFallbackMessage;
+            _stripBadge = 'NOT LOGGED';
+            _stripStatus = _StripStatus.error;
+          }
+        });
+      } else {
+        if (!mounted) return;
+        setState(() {
+          _isBusy = false;
+          _lastTranscript = '"$transcript"';
+          _stripBadge = 'QUEUED';
+          _stripStatus = _StripStatus.neutral;
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _isTranscribing = false;
-        _lastTranscript = e.toString();
-        _stripBadge = 'STT ERROR';
-        _stripIsError = true;
+        _isBusy = false;
+        _lastTranscript = _templateFallbackMessage;
+        _stripBadge = 'NOT LOGGED';
+        _stripStatus = _StripStatus.error;
       });
     }
   }
@@ -257,7 +294,6 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
                 children: [
                   _CaptureHeader(
                     onClose: () => Navigator.of(context).pop(),
-                    onOpenNeedsReview: widget.onOpenNeedsReview,
                   ),
                   const SizedBox(height: AnjaneyaSpace.lg),
                   Column(
@@ -386,7 +422,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
                                         ? AnjaneyaColors.accentPressed
                                         : AnjaneyaColors.accent,
                                   ),
-                                  child: _isTranscribing
+                                  child: _isBusy
                                       ? const Center(
                                           child: SizedBox(
                                             width: 28,
@@ -413,8 +449,8 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
                         child: Text(
                           _isHoldingMic
                               ? 'LISTENING · ${AnjaneyaFormatters.mmSs(_holdElapsedSeconds)} / 00:30'
-                              : _isTranscribing
-                                  ? 'TRANSCRIBING (${controller.activeSttEngineLabel.toUpperCase()})...'
+                              : _isBusy
+                                  ? 'PARSING...'
                                   : 'HOLD TO DICTATE SET OR MEAL',
                           style: AnjaneyaTypography.microLabel.copyWith(
                             color: _isHoldingMic
@@ -431,7 +467,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
                     text: _lastTranscript ??
                         'Hold the gold mic to dictate e.g. "Bench press set 1 60 kg 8 reps"',
                     badge: _stripBadge,
-                    isError: _stripIsError,
+                    status: _stripStatus,
                     isPlaceholder: _lastTranscript == null,
                   ),
                 ],
@@ -445,116 +481,20 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
 }
 
 class _CaptureHeader extends StatelessWidget {
-  const _CaptureHeader({
-    required this.onClose,
-    required this.onOpenNeedsReview,
-  });
+  const _CaptureHeader({required this.onClose});
 
   final VoidCallback onClose;
-  final VoidCallback onOpenNeedsReview;
 
   @override
   Widget build(BuildContext context) {
-    final controller = AppScope.of(context);
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AnjaneyaColors.accent,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      controller.hasCloudSttKey
-                          ? '${controller.activeSttEngineLabel.toUpperCase()} · BYOK'
-                          : 'OFFLINE · ON-DEVICE',
-                      style: AnjaneyaTypography.microLabel,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              const Text('LOG & REST', style: AnjaneyaTypography.displayTitle),
-            ],
-          ),
+        const Expanded(
+          child: Text('LOG', style: AnjaneyaTypography.displayTitle),
         ),
-        StreamBuilder<List<RawVoiceLog>>(
-          stream: controller.db.watchPendingVoiceLogs(),
-          builder: (context, pendingSnap) {
-            final pending = pendingSnap.data?.length ?? 0;
-            return StreamBuilder<List<RawVoiceLog>>(
-              stream: controller.db.watchNeedsReviewLogs(),
-              builder: (context, reviewSnap) {
-                final review = reviewSnap.data?.length ?? 0;
-                final isProcessing = controller.queue.isProcessing;
-
-                final String label;
-                final Color textColor;
-                final VoidCallback? onTap;
-
-                if (isProcessing) {
-                  label = 'PARSING...';
-                  textColor = AnjaneyaColors.accent;
-                  onTap = null;
-                } else if (review > 0) {
-                  label = 'REVIEW · $review';
-                  textColor = AnjaneyaColors.accent;
-                  onTap = onOpenNeedsReview;
-                } else if (pending > 0) {
-                  label = 'PENDING · $pending';
-                  textColor = AnjaneyaColors.textPrimary;
-                  onTap = () => controller.processQueueNow();
-                } else {
-                  label = 'ALL PARSED';
-                  textColor = AnjaneyaColors.textMuted;
-                  onTap = null;
-                }
-
-                return InkWell(
-                  onTap: onTap,
-                  borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AnjaneyaColors.surface,
-                      borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
-                      border: Border.all(
-                        color: review > 0
-                            ? AnjaneyaColors.accent
-                            : AnjaneyaColors.hairline,
-                      ),
-                    ),
-                    child: Text(
-                      label,
-                      style: AnjaneyaTypography.microLabel.copyWith(
-                        color: textColor,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            );
-          },
-        ),
-        const SizedBox(width: 4),
         IconButton(
-          tooltip: 'Close Log and Rest',
+          tooltip: 'Close Log',
           onPressed: onClose,
           icon: const Icon(
             Icons.close,
@@ -723,17 +663,26 @@ class _TranscriptStrip extends StatelessWidget {
   const _TranscriptStrip({
     required this.text,
     required this.badge,
-    required this.isError,
+    required this.status,
     required this.isPlaceholder,
   });
 
   final String text;
   final String badge;
-  final bool isError;
+  final _StripStatus status;
   final bool isPlaceholder;
 
   @override
   Widget build(BuildContext context) {
+    final isError = status == _StripStatus.error;
+    final isLogged = status == _StripStatus.logged;
+    final badgeColor = switch (status) {
+      _StripStatus.logged => AnjaneyaColors.success,
+      _StripStatus.parsing || _StripStatus.listening => AnjaneyaColors.accent,
+      _StripStatus.error => AnjaneyaColors.danger,
+      _StripStatus.idle || _StripStatus.neutral => AnjaneyaColors.textMuted,
+    };
+
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AnjaneyaSpace.md,
@@ -743,7 +692,11 @@ class _TranscriptStrip extends StatelessWidget {
         color: AnjaneyaColors.surface,
         borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
         border: Border.all(
-          color: isError ? AnjaneyaColors.danger : AnjaneyaColors.border,
+          color: isError
+              ? AnjaneyaColors.danger
+              : isLogged
+                  ? AnjaneyaColors.success.withValues(alpha: 0.45)
+                  : AnjaneyaColors.border,
         ),
       ),
       child: Row(
@@ -758,17 +711,28 @@ class _TranscriptStrip extends StatelessWidget {
                   : AnjaneyaTypography.body.copyWith(fontSize: 13.5),
             ),
           ),
-          const SizedBox(width: AnjaneyaSpace.sm),
-          Text(
-            badge,
-            style: AnjaneyaTypography.microLabel.copyWith(
-              color: isError
-                  ? AnjaneyaColors.danger
-                  : badge == 'SAVED' || badge == 'LISTENING'
-                      ? AnjaneyaColors.accent
-                      : AnjaneyaColors.textMuted,
+          if (badge.isNotEmpty) ...[
+            const SizedBox(width: AnjaneyaSpace.sm),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isLogged) ...[
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 15,
+                    color: AnjaneyaColors.success,
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  badge,
+                  style: AnjaneyaTypography.microLabel.copyWith(
+                    color: badgeColor,
+                  ),
+                ),
+              ],
             ),
-          ),
+          ],
         ],
       ),
     );

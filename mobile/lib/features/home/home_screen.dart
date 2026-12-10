@@ -22,13 +22,11 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenSettings,
     required this.onOpenLogAndRest,
     required this.onOpenWorkouts,
-    required this.onOpenNeedsReview,
   });
 
   final VoidCallback onOpenSettings;
   final VoidCallback onOpenLogAndRest;
   final VoidCallback onOpenWorkouts;
-  final VoidCallback onOpenNeedsReview;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -114,9 +112,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     onOpenSettings: widget.onOpenSettings,
                   ),
                   const SizedBox(height: AnjaneyaSpace.md),
-                  _NeedsReviewInlineBanner(
-                    onTap: widget.onOpenNeedsReview,
-                  ),
                   AnjaneyaHeroCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -369,67 +364,6 @@ class _HomeHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _NeedsReviewInlineBanner extends StatelessWidget {
-  const _NeedsReviewInlineBanner({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = AppScope.of(context);
-    return StreamBuilder<List<RawVoiceLog>>(
-      stream: controller.db.watchNeedsReviewLogs(),
-      builder: (context, snap) {
-        final items = snap.data ?? const <RawVoiceLog>[];
-        if (items.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(bottom: AnjaneyaSpace.md),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AnjaneyaSpace.md,
-                vertical: AnjaneyaSpace.sm,
-              ),
-              decoration: BoxDecoration(
-                color: AnjaneyaColors.accentTint,
-                borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
-                border: Border.all(color: AnjaneyaColors.accent),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.error_outline,
-                    size: 18,
-                    color: AnjaneyaColors.accent,
-                  ),
-                  const SizedBox(width: AnjaneyaSpace.sm),
-                  Expanded(
-                    child: Text(
-                      '${items.length} voice ${items.length == 1 ? 'log needs' : 'logs need'} review',
-                      style: AnjaneyaTypography.body.copyWith(
-                        fontSize: 13,
-                        color: AnjaneyaColors.accent,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const Icon(
-                    Icons.chevron_right,
-                    size: 18,
-                    color: AnjaneyaColors.accent,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }
