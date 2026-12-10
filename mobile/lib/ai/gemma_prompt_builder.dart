@@ -33,7 +33,7 @@ Out: {"type":"diet","meal_slot":"lunch","items":[{"item_name":"Grilled Chicken",
 Extract voice meal text into STRICT JSON ONLY (no markdown).
 Schema: {"type":"diet","meal_slot":"breakfast|lunch|dinner|snacks","items":[{"item_name":"<str>","quantity_label":"<str>","kcal":<num>,"protein_g":<num>,"carbs_g":<num>,"fat_g":<num>}]}
 Rules:
-1. Convert number words to digits and fix food typos ("turdal"->"Toor Dal","panir burji"->"Paneer Bhurji").
+1. Convert number words AND STT number homophones in quantity positions ("to"/"too"->2, "won"->1, "for"->4, "ate"->8, e.g. "lunch to chapati" -> 2 chapati) to digits, and fix food typos ("turdal"->"Toor Dal","panir burji"->"Paneer Bhurji").
 2. Extract EVERY distinct food/drink into items[]. Keep multi-word dish names together as 1 item.
 3. When a Personal Staple is mentioned, log ONLY ONE item with item_name set to the staple's canonical name and quantity_label set to "1 serving" (NEVER expand into sub-ingredients).
 Example:

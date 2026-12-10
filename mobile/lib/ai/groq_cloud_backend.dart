@@ -101,7 +101,7 @@ class GroqCloudLlmBackend implements LocalLlmBackend {
         {
           'role': 'system',
           'content':
-              'You extract spoken meal logs into a single strict JSON object with realistic nutrition estimates.',
+              'You extract spoken meal logs into a single strict JSON object with realistic nutrition estimates. Fix STT number homophones in quantity positions (e.g. "to"/"too" -> 2, "won" -> 1, "for" -> 4, "ate" -> 8).',
         },
         {
           'role': 'user',

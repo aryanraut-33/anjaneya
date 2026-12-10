@@ -197,11 +197,14 @@ class ExtractionQueueService {
           }
         }
 
-        // 2. Complex / non-staple meal -> route to Cloud (if BYOK enabled) or Local Gemma
-        //    using the compact diet-only prompt.
+        // 2. Complex / non-staple meal -> normalize STT number homophones
+        //    (e.g. "lunch to chapati" -> "lunch 2 chapati") and route to Cloud LLM.
         final staples = await _db.getPromptStaples();
+        final cleanedMealText = LocalFastPathParser.normalizeDietSpeechHomophones(
+          log.rawTranscript,
+        );
         final result = await _extractor.extractSingle(
-          rawSttText: log.rawTranscript,
+          rawSttText: cleanedMealText,
           staples: staples,
           dietOnly: enableFastPath,
         );

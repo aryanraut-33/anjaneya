@@ -210,4 +210,44 @@ void main() {
     expect(meals.length, 1);
     expect(meals.single.itemName, 'Paneer Bhurji');
   });
+
+  test('normalizeDietSpeechHomophones fixes STT number homophones across arbitrary foods without corrupting natural phrases', () {
+    expect(
+      LocalFastPathParser.normalizeDietSpeechHomophones('lunch to chapati'),
+      'lunch 2 chapati',
+    );
+    expect(
+      LocalFastPathParser.normalizeDietSpeechHomophones(
+        'breakfast, too boiled eggs and won banana',
+      ),
+      'breakfast, 2 boiled eggs and 1 banana',
+    );
+    expect(
+      LocalFastPathParser.normalizeDietSpeechHomophones(
+        'dinner dal with to roti and for almonds',
+      ),
+      'dinner dal with 2 roti and 4 almonds',
+    );
+    expect(
+      LocalFastPathParser.normalizeDietSpeechHomophones(
+        'lunch to hundred grams steamed rice',
+      ),
+      'lunch 2 hundred grams steamed rice',
+    );
+    expect(
+      LocalFastPathParser.normalizeDietSpeechHomophones(
+        'snacks ate egg whites',
+      ),
+      'snacks 8 egg whites',
+    );
+    // Natural phrases must stay untouched
+    expect(
+      LocalFastPathParser.normalizeDietSpeechHomophones('2 eggs for lunch'),
+      '2 eggs for lunch',
+    );
+    expect(
+      LocalFastPathParser.normalizeDietSpeechHomophones('I ate 2 apples'),
+      'I ate 2 apples',
+    );
+  });
 }

@@ -507,4 +507,81 @@ class LocalFastPathParser {
   }
 
   static double _round1(double v) => (v * 10).roundToDouble() / 10.0;
+
+  static const String _dietUnitsPattern =
+      r'(?:g|gm|gms|gram|grams|ml|l|kg|kgs|cup|cups|bowl|bowls|slice|slices|scoop|scoops|pc|pcs|piece|pieces|spoon|spoons|tbsp|tsp|glass|glasses|plate|plates|bottle|bottles|pack|packs|serving|servings|hundred)';
+
+  /// General STT number-homophone normalizer for diet transcripts.
+  ///
+  /// Fixes common ASR homophones in unambiguous quantity positions across ALL
+  /// foods and units without hardcoding specific dish names:
+  /// - `"lunch to chapati"` -> `"lunch 2 chapati"`
+  /// - `"dinner dal and too roti"` -> `"dinner dal and 2 roti"`
+  /// - `"breakfast won scoop whey"` -> `"breakfast 1 scoop whey"`
+  /// - `"snacks for slices bread"` -> `"snacks 4 slices bread"`
+  /// - `"lunch ate grams butter"` / `"breakfast ate boiled eggs"` -> `"8 ..."`
+  static String normalizeDietSpeechHomophones(String raw) {
+    var text = raw.trim();
+    if (text.isEmpty) return text;
+
+    // 1. Homophones immediately after a meal slot or clause connector
+    //    (e.g. "lunch to chapati", "lunch: too eggs", "dal and to roti",
+    //    "with won apple", "breakfast for boiled eggs", "snacks ate almonds").
+    //    Skips English verbs/articles/meal-slots so natural phrases like
+    //    "eggs for lunch" or "want to eat" are never altered.
+    const slotOrConnector = r'(\b(?:breakfast|lunch|dinner|snacks?)\b[\s,:-]+|\b(?:and|with)\b\s+|,\s*)';
+
+    text = text.replaceAllMapped(
+      RegExp(
+        '$slotOrConnector\\b(?:to|too)\\b(?=\\s+(?!eat\\b|have\\b|drink\\b|add\\b|log\\b|make\\b|cook\\b|be\\b|get\\b|go\\b|the\\b|a\\b|an\\b|my\\b)[a-z])',
+        caseSensitive: false,
+      ),
+      (m) => '${m.group(1)}2',
+    );
+
+    text = text.replaceAllMapped(
+      RegExp(
+        '$slotOrConnector\\bwon\\b(?=\\s+[a-z])',
+        caseSensitive: false,
+      ),
+      (m) => '${m.group(1)}1',
+    );
+
+    text = text.replaceAllMapped(
+      RegExp(
+        '$slotOrConnector\\bfor\\b(?=\\s+(?!breakfast\\b|lunch\\b|dinner\\b|snacks?\\b|me\\b|my\\b|the\\b|a\\b|an\\b|now\\b|today\\b)[a-z])',
+        caseSensitive: false,
+      ),
+      (m) => '${m.group(1)}4',
+    );
+
+    text = text.replaceAllMapped(
+      RegExp(
+        '$slotOrConnector\\bate\\b(?=\\s+(?!\\d|a\\b|an\\b|the\\b|my\\b|some\\b|half\\b|one\\b|two\\b|three\\b|four\\b|five\\b|six\\b|seven\\b|eight\\b|nine\\b|ten\\b)[a-z])',
+        caseSensitive: false,
+      ),
+      (m) => '${m.group(1)}8',
+    );
+
+    // 2. Homophones anywhere immediately before a measurement/quantity unit
+    //    (e.g. "to hundred gram rice", "won cup milk", "for slices toast").
+    text = text.replaceAllMapped(
+      RegExp('\\b(?:to|too)\\s+($_dietUnitsPattern)\\b', caseSensitive: false),
+      (m) => '2 ${m.group(1)}',
+    );
+    text = text.replaceAllMapped(
+      RegExp('\\bwon\\s+($_dietUnitsPattern)\\b', caseSensitive: false),
+      (m) => '1 ${m.group(1)}',
+    );
+    text = text.replaceAllMapped(
+      RegExp('\\bfor\\s+($_dietUnitsPattern)\\b', caseSensitive: false),
+      (m) => '4 ${m.group(1)}',
+    );
+    text = text.replaceAllMapped(
+      RegExp('\\bate\\s+($_dietUnitsPattern)\\b', caseSensitive: false),
+      (m) => '8 ${m.group(1)}',
+    );
+
+    return text;
+  }
 }
