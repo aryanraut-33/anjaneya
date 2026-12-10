@@ -16,43 +16,53 @@ class StaplesScreen extends StatelessWidget {
     final controller = AppScope.of(context);
     return SafeArea(
       bottom: false,
-      child: StreamBuilder<List<PersonalStapleRecord>>(
-        stream: controller.db.watchPersonalStaples(),
-        builder: (context, snap) {
-          final staples = snap.data ?? const <PersonalStapleRecord>[];
-          return ListView(
+      child: Column(
+        children: [
+          Padding(
             padding: const EdgeInsets.fromLTRB(
               AnjaneyaSpace.lg,
               AnjaneyaSpace.sm,
               AnjaneyaSpace.lg,
-              124,
+              AnjaneyaSpace.xs,
             ),
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'PERSONAL STAPLES',
-                      style: AnjaneyaTypography.displayTitle,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'PERSONAL STAPLES',
+                    style: AnjaneyaTypography.displayTitle,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(width: AnjaneyaSpace.sm),
-                  AnjaneyaPrimaryPillButton(
-                    label: '+ Add',
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 9,
-                    ),
-                    onPressed: () => showAddEditStapleSheet(context),
+                ),
+                const SizedBox(width: AnjaneyaSpace.sm),
+                AnjaneyaPrimaryPillButton(
+                  label: '+ Add',
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 9,
                   ),
-                ],
-              ),
-              const SizedBox(height: AnjaneyaSpace.xs),
-              const Text(
-                'Saved recipes auto-fill exact macros whenever spoken or selected.',
-                style: AnjaneyaTypography.bodyMuted,
-              ),
+                  onPressed: () => showAddEditStapleSheet(context),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: StreamBuilder<List<PersonalStapleRecord>>(
+              stream: controller.db.watchPersonalStaples(),
+              builder: (context, snap) {
+                final staples = snap.data ?? const <PersonalStapleRecord>[];
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AnjaneyaSpace.lg,
+                    AnjaneyaSpace.xs,
+                    AnjaneyaSpace.lg,
+                    AnjaneyaSpace.xl,
+                  ),
+                  children: [
+                    const Text(
+                      'Saved recipes auto-fill exact macros whenever spoken or selected.',
+                      style: AnjaneyaTypography.bodyMuted,
+                    ),
               const SizedBox(height: AnjaneyaSpace.xl),
               if (staples.isEmpty)
                 Column(
@@ -89,9 +99,12 @@ class StaplesScreen extends StatelessWidget {
                     ],
                   ],
                 ),
-            ],
-          );
-        },
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -31,59 +31,69 @@ class WorkoutsScreen extends StatelessWidget {
 
     return SafeArea(
       bottom: false,
-      child: StreamBuilder<List<WorkoutSet>>(
-        stream: controller.db.watchWorkoutSetsInRange(
-          formatLoggedDate(weekStart),
-          formatLoggedDate(weekEnd),
-        ),
-        builder: (context, weekSnap) {
-          final weekSets = weekSnap.data ?? const <WorkoutSet>[];
-          final activeDates = {for (final s in weekSets) s.loggedDate};
-          final daySets = weekSets
-              .where((s) => s.loggedDate == dateKey)
-              .toList(growable: false);
-          final summary = WorkoutDaySummary.fromSets(dateKey, daySets);
-
-          final grouped = <String, List<WorkoutSet>>{};
-          for (final set in daySets) {
-            grouped.putIfAbsent(set.exerciseName, () => []).add(set);
-          }
-
-          return Stack(
-            children: [
-              ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  AnjaneyaSpace.lg,
-                  AnjaneyaSpace.sm,
-                  AnjaneyaSpace.lg,
-                  96,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AnjaneyaSpace.lg,
+              AnjaneyaSpace.sm,
+              AnjaneyaSpace.lg,
+              AnjaneyaSpace.xs,
+            ),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'WORKOUTS',
+                    style: AnjaneyaTypography.displayTitle,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'WORKOUTS',
-                      style: AnjaneyaTypography.displayTitle,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  _DateStepper(
-                    date: selectedDate,
-                    onPrevious: () => controller.stepSelectedDate(-1),
-                    onNext: () => controller.stepSelectedDate(1),
-                    onPickDate: () => showHistoryCalendarSheet(context),
-                  ),
-                ],
+                AnjaneyaDateStepper(
+                  date: selectedDate,
+                  onPrevious: () => controller.stepSelectedDate(-1),
+                  onNext: () => controller.stepSelectedDate(1),
+                  onPickDate: () => showHistoryCalendarSheet(context),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: StreamBuilder<List<WorkoutSet>>(
+              stream: controller.db.watchWorkoutSetsInRange(
+                formatLoggedDate(weekStart),
+                formatLoggedDate(weekEnd),
               ),
-              const SizedBox(height: AnjaneyaSpace.md),
-              _WeekStrip(
-                weekStart: weekStart,
-                selectedDateKey: dateKey,
-                activeDates: activeDates,
-                onSelectDate: controller.setSelectedDate,
-              ),
-              const SizedBox(height: AnjaneyaSpace.md),
+              builder: (context, weekSnap) {
+                final weekSets = weekSnap.data ?? const <WorkoutSet>[];
+                final activeDates = {for (final s in weekSets) s.loggedDate};
+                final daySets = weekSets
+                    .where((s) => s.loggedDate == dateKey)
+                    .toList(growable: false);
+                final summary = WorkoutDaySummary.fromSets(dateKey, daySets);
+
+                final grouped = <String, List<WorkoutSet>>{};
+                for (final set in daySets) {
+                  grouped.putIfAbsent(set.exerciseName, () => []).add(set);
+                }
+
+                return Stack(
+                  children: [
+                    ListView(
+                      padding: const EdgeInsets.fromLTRB(
+                        AnjaneyaSpace.lg,
+                        AnjaneyaSpace.sm,
+                        AnjaneyaSpace.lg,
+                        96,
+                      ),
+                      children: [
+                        AnjaneyaWeekStrip(
+                          weekStart: weekStart,
+                          selectedDateKey: dateKey,
+                          activeDates: activeDates,
+                          onSelectDate: controller.setSelectedDate,
+                        ),
+                        const SizedBox(height: AnjaneyaSpace.md),
               AnjaneyaHeroCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,149 +213,11 @@ class WorkoutsScreen extends StatelessWidget {
               ),
             ],
           );
-        },
-      ),
-    );
-  }
-}
-
-class _DateStepper extends StatelessWidget {
-  const _DateStepper({
-    required this.date,
-    required this.onPrevious,
-    required this.onNext,
-    required this.onPickDate,
-  });
-
-  final DateTime date;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
-  final VoidCallback onPickDate;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          tooltip: 'Previous day',
-          visualDensity: VisualDensity.compact,
-          onPressed: onPrevious,
-          icon: const Icon(
-            Icons.chevron_left,
-            size: 19,
-            color: AnjaneyaColors.textSecondary,
-          ),
-        ),
-        InkWell(
-          onTap: onPickDate,
-          borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  AnjaneyaFormatters.shortMonthDay(date),
-                  style: AnjaneyaTypography.body.copyWith(
-                    fontWeight: FontWeight.w500,
-                    fontSize: 13.5,
-                  ),
-                ),
-                const SizedBox(width: 2),
-                const Icon(
-                  Icons.keyboard_arrow_down,
-                  size: 15,
-                  color: AnjaneyaColors.textMuted,
-                ),
-              ],
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Next day',
-          visualDensity: VisualDensity.compact,
-          onPressed: onNext,
-          icon: const Icon(
-            Icons.chevron_right,
-            size: 19,
-            color: AnjaneyaColors.textSecondary,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _WeekStrip extends StatelessWidget {
-  const _WeekStrip({
-    required this.weekStart,
-    required this.selectedDateKey,
-    required this.activeDates,
-    required this.onSelectDate,
-  });
-
-  final DateTime weekStart;
-  final String selectedDateKey;
-  final Set<String> activeDates;
-  final ValueChanged<DateTime> onSelectDate;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var i = 0; i < 7; i++)
-          Expanded(
-            child: Builder(
-              builder: (context) {
-                final day = weekStart.add(Duration(days: i));
-                final key = formatLoggedDate(day);
-                final isSelected = key == selectedDateKey;
-                final hasActivity = activeDates.contains(key);
-                return InkWell(
-                  borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
-                  onTap: () => onSelectDate(day),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(
-                      children: [
-                        Text(
-                          AnjaneyaFormatters.weekdayInitial(day.weekday),
-                          style: AnjaneyaTypography.microLabel.copyWith(
-                            color: isSelected
-                                ? AnjaneyaColors.accent
-                                : AnjaneyaColors.textMuted,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${day.day}',
-                          style: AnjaneyaTypography.metricValue.copyWith(
-                            fontSize: 13.5,
-                            color: isSelected
-                                ? AnjaneyaColors.accent
-                                : AnjaneyaColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          width: 4,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: hasActivity
-                                ? AnjaneyaColors.accent
-                                : Colors.transparent,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
               },
             ),
           ),
-      ],
+        ],
+      ),
     );
   }
 }

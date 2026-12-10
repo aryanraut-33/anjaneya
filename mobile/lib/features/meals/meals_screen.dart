@@ -47,137 +47,124 @@ class MealsScreen extends StatelessWidget {
     final selectedDate = controller.selectedDate;
     final dateKey = controller.selectedDateKey;
     final targets = controller.targets;
+    final mondayOffset = (selectedDate.weekday - 1) % 7;
+    final weekStart = selectedDate.subtract(Duration(days: mondayOffset));
+    final weekEnd = weekStart.add(const Duration(days: 6));
 
     return SafeArea(
       bottom: false,
-      child: StreamBuilder<List<DietEntry>>(
-        stream: controller.db.watchDietEntriesForDate(dateKey),
-        builder: (context, snap) {
-          final entries = snap.data ?? const <DietEntry>[];
-          final totals = MacroTotals.fromEntries(entries);
-
-          final proteinRatio = targets.proteinG <= 0
-              ? 0.0
-              : (totals.proteinG / targets.proteinG).clamp(0.0, 1.0);
-          final kcalRatio = targets.kcal <= 0
-              ? 0.0
-              : (totals.kcal / targets.kcal).clamp(0.0, 1.0);
-          final overallPct =
-              (((proteinRatio + kcalRatio) / 2.0) * 100).round();
-
-          final grouped = <String, List<DietEntry>>{
-            for (final slot in _mealSlots) slot.key: [],
-          };
-          for (final e in entries) {
-            final normalized = e.mealSlot.toLowerCase();
-            final bucket =
-                grouped.containsKey(normalized) ? normalized : 'snacks';
-            grouped[bucket]!.add(e);
-          }
-
-          return StreamBuilder<List<PersonalStapleRecord>>(
-            stream: controller.db.watchPersonalStaples(),
-            builder: (context, stapleSnap) {
-              final stapleNames = {
-                for (final s
-                    in stapleSnap.data ?? const <PersonalStapleRecord>[])
-                  s.canonicalName.trim().toLowerCase(),
-              };
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  AnjaneyaSpace.lg,
-                  AnjaneyaSpace.sm,
-                  AnjaneyaSpace.lg,
-                  AnjaneyaSpace.xl,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AnjaneyaSpace.lg,
+              AnjaneyaSpace.sm,
+              AnjaneyaSpace.lg,
+              AnjaneyaSpace.xs,
+            ),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'MEALS & MACROS',
+                    style: AnjaneyaTypography.displayTitle,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'MEALS & MACROS',
-                      style: AnjaneyaTypography.displayTitle,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Previous day',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => controller.stepSelectedDate(-1),
-                    icon: const Icon(
-                      Icons.chevron_left,
-                      size: 19,
-                      color: AnjaneyaColors.textSecondary,
-                    ),
-                  ),
-                  InkWell(
-                    onTap: () => showHistoryCalendarSheet(context),
-                    borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            AnjaneyaFormatters.shortMonthDay(selectedDate),
-                            style: AnjaneyaTypography.body.copyWith(
-                              fontWeight: FontWeight.w500,
-                              fontSize: 13.5,
-                            ),
-                          ),
-                          const Icon(
-                            Icons.keyboard_arrow_down,
-                            size: 15,
-                            color: AnjaneyaColors.textMuted,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Next day',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => controller.stepSelectedDate(1),
-                    icon: const Icon(
-                      Icons.chevron_right,
-                      size: 19,
-                      color: AnjaneyaColors.textSecondary,
-                    ),
-                  ),
-                ],
+                AnjaneyaDateStepper(
+                  date: selectedDate,
+                  onPrevious: () => controller.stepSelectedDate(-1),
+                  onNext: () => controller.stepSelectedDate(1),
+                  onPickDate: () => showHistoryCalendarSheet(context),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: StreamBuilder<List<DietEntry>>(
+              stream: controller.db.watchDietEntriesInRange(
+                formatLoggedDate(weekStart),
+                formatLoggedDate(weekEnd),
               ),
-              const SizedBox(height: AnjaneyaSpace.xs),
-              Row(
-                children: [
-                  InkWell(
-                    onTap: () => showAddMealEntrySheet(context),
-                    borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 2,
-                        vertical: 4,
+              builder: (context, snap) {
+                final weekEntries = snap.data ?? const <DietEntry>[];
+                final activeDates = {for (final e in weekEntries) e.loggedDate};
+                final entries = weekEntries
+                    .where((e) => e.loggedDate == dateKey)
+                    .toList(growable: false);
+                final totals = MacroTotals.fromEntries(entries);
+
+                final proteinRatio = targets.proteinG <= 0
+                    ? 0.0
+                    : (totals.proteinG / targets.proteinG).clamp(0.0, 1.0);
+                final kcalRatio = targets.kcal <= 0
+                    ? 0.0
+                    : (totals.kcal / targets.kcal).clamp(0.0, 1.0);
+                final overallPct =
+                    (((proteinRatio + kcalRatio) / 2.0) * 100).round();
+
+                final grouped = <String, List<DietEntry>>{
+                  for (final slot in _mealSlots) slot.key: [],
+                };
+                for (final e in entries) {
+                  final normalized = e.mealSlot.toLowerCase();
+                  final bucket =
+                      grouped.containsKey(normalized) ? normalized : 'snacks';
+                  grouped[bucket]!.add(e);
+                }
+
+                return StreamBuilder<List<PersonalStapleRecord>>(
+                  stream: controller.db.watchPersonalStaples(),
+                  builder: (context, stapleSnap) {
+                    final stapleNames = {
+                      for (final s
+                          in stapleSnap.data ?? const <PersonalStapleRecord>[])
+                        s.canonicalName.trim().toLowerCase(),
+                    };
+                    return ListView(
+                      padding: const EdgeInsets.fromLTRB(
+                        AnjaneyaSpace.lg,
+                        AnjaneyaSpace.sm,
+                        AnjaneyaSpace.lg,
+                        AnjaneyaSpace.xl,
                       ),
-                      child: Text(
-                        '+ Add Meal',
-                        style: AnjaneyaTypography.microLabel.copyWith(
-                          color: AnjaneyaColors.accent,
-                          letterSpacing: 0.5,
+                      children: [
+                        AnjaneyaWeekStrip(
+                          weekStart: weekStart,
+                          selectedDateKey: dateKey,
+                          activeDates: activeDates,
+                          onSelectDate: controller.setSelectedDate,
                         ),
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    '${AnjaneyaFormatters.wholeWithCommas(totals.kcal)} kcal',
-                    style: AnjaneyaTypography.metricValue.copyWith(
-                      fontSize: 16.5,
-                    ),
-                  ),
-                ],
-              ),
+                        const SizedBox(height: AnjaneyaSpace.md),
+                        Row(
+                          children: [
+                            InkWell(
+                              onTap: () => showAddMealEntrySheet(context),
+                              borderRadius:
+                                  BorderRadius.circular(AnjaneyaRadius.pill),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                  vertical: 4,
+                                ),
+                                child: Text(
+                                  '+ Add Meal',
+                                  style: AnjaneyaTypography.microLabel.copyWith(
+                                    color: AnjaneyaColors.accent,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                            Text(
+                              '${AnjaneyaFormatters.wholeWithCommas(totals.kcal)} kcal',
+                              style: AnjaneyaTypography.metricValue.copyWith(
+                                fontSize: 16.5,
+                              ),
+                            ),
+                          ],
+                        ),
               const SizedBox(height: AnjaneyaSpace.sm),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -232,7 +219,10 @@ class MealsScreen extends StatelessWidget {
           );
             },
           );
-        },
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -46,15 +46,34 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return SafeArea(
       bottom: false,
-      child: StreamBuilder<List<WorkoutSet>>(
-        stream: controller.db.watchWorkoutSetsInRange(rhythmStartKey, dateKey),
-        builder: (context, workoutRangeSnap) {
-          final weekWorkouts = workoutRangeSnap.data ?? const <WorkoutSet>[];
-          return StreamBuilder<List<DietEntry>>(
-            stream:
-                controller.db.watchDietEntriesInRange(rhythmStartKey, dateKey),
-            builder: (context, dietRangeSnap) {
-              final weekDiets = dietRangeSnap.data ?? const <DietEntry>[];
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AnjaneyaSpace.lg,
+              AnjaneyaSpace.sm,
+              AnjaneyaSpace.lg,
+              AnjaneyaSpace.xs,
+            ),
+            child: _HomeHeader(
+              selectedDate: selectedDate,
+              onPickDate: () => showHistoryCalendarSheet(context),
+              onOpenSettings: widget.onOpenSettings,
+            ),
+          ),
+          Expanded(
+            child: StreamBuilder<List<WorkoutSet>>(
+              stream:
+                  controller.db.watchWorkoutSetsInRange(rhythmStartKey, dateKey),
+              builder: (context, workoutRangeSnap) {
+                final weekWorkouts =
+                    workoutRangeSnap.data ?? const <WorkoutSet>[];
+                return StreamBuilder<List<DietEntry>>(
+                  stream: controller.db
+                      .watchDietEntriesInRange(rhythmStartKey, dateKey),
+                  builder: (context, dietRangeSnap) {
+                    final weekDiets =
+                        dietRangeSnap.data ?? const <DietEntry>[];
 
               final todayWorkouts = weekWorkouts
                   .where((w) => w.loggedDate == dateKey)
@@ -98,21 +117,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
               final heroTitle = _deriveSessionTitle(todayWorkouts);
 
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  AnjaneyaSpace.lg,
-                  AnjaneyaSpace.sm,
-                  AnjaneyaSpace.lg,
-                  AnjaneyaSpace.xl,
-                ),
-                children: [
-                  _HomeHeader(
-                    selectedDate: selectedDate,
-                    onPickDate: () => showHistoryCalendarSheet(context),
-                    onOpenSettings: widget.onOpenSettings,
-                  ),
-                  const SizedBox(height: AnjaneyaSpace.md),
-                  AnjaneyaHeroCard(
+                      return ListView(
+                        padding: const EdgeInsets.fromLTRB(
+                          AnjaneyaSpace.lg,
+                          AnjaneyaSpace.sm,
+                          AnjaneyaSpace.lg,
+                          AnjaneyaSpace.xl,
+                        ),
+                        children: [
+                          AnjaneyaHeroCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -202,9 +215,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               );
-            },
-          );
-        },
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
