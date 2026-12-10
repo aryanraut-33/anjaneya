@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/services/app_controller.dart';
 import '../../core/theme/anjaneya_tokens.dart';
-import '../../core/theme/date_formatters.dart';
 import '../queue/extraction_queue_service.dart';
 
 /// Minimal, borderless Settings screen separated strictly by razor-thin
@@ -84,63 +83,9 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _editTargetDialog(
-    BuildContext context, {
-    required String title,
-    required String unit,
-    required double currentValue,
-    required Future<void> Function(double next) onSave,
-  }) async {
-    final textCtrl =
-        TextEditingController(text: currentValue.round().toString());
-    final saved = await showDialog<double>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: AnjaneyaColors.surfaceElevated,
-        title: Text(title, style: AnjaneyaTypography.sectionTitle),
-        content: TextField(
-          controller: textCtrl,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          style: AnjaneyaTypography.metricValue,
-          decoration: InputDecoration(suffixText: unit),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: AnjaneyaColors.textMuted),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              final parsed = double.tryParse(textCtrl.text.trim());
-              if (parsed != null && parsed > 0) {
-                Navigator.of(dialogCtx).pop(parsed);
-              }
-            },
-            child: const Text(
-              'Save',
-              style: TextStyle(
-                color: AnjaneyaColors.accent,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    textCtrl.dispose();
-    if (saved != null) {
-      await onSave(saved);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final controller = AppScope.of(context);
-    final targets = controller.targets;
 
     return Scaffold(
       backgroundColor: AnjaneyaColors.background,
@@ -279,63 +224,6 @@ class SettingsScreen extends StatelessWidget {
 
             const SizedBox(height: AnjaneyaSpace.xl),
 
-            // Section 4: Daily Nutrition Targets
-            const _SectionLabel('DAILY TARGETS'),
-            _ActionRow(
-              title: 'Calories',
-              trailing:
-                  '${AnjaneyaFormatters.wholeWithCommas(targets.kcal)} kcal',
-              onTap: () => _editTargetDialog(
-                context,
-                title: 'Calories Target',
-                unit: 'kcal',
-                currentValue: targets.kcal,
-                onSave: (v) =>
-                    controller.updateNutritionTargets(targets.copyWith(kcal: v)),
-              ),
-            ),
-            const _Hairline(),
-            _ActionRow(
-              title: 'Protein',
-              trailing: '${targets.proteinG.round()} g',
-              onTap: () => _editTargetDialog(
-                context,
-                title: 'Protein Target',
-                unit: 'g',
-                currentValue: targets.proteinG,
-                onSave: (v) => controller.updateNutritionTargets(
-                  targets.copyWith(proteinG: v),
-                ),
-              ),
-            ),
-            const _Hairline(),
-            _ActionRow(
-              title: 'Carbs',
-              trailing: '${targets.carbsG.round()} g',
-              onTap: () => _editTargetDialog(
-                context,
-                title: 'Carbs Target',
-                unit: 'g',
-                currentValue: targets.carbsG,
-                onSave: (v) => controller.updateNutritionTargets(
-                  targets.copyWith(carbsG: v),
-                ),
-              ),
-            ),
-            const _Hairline(),
-            _ActionRow(
-              title: 'Fat',
-              trailing: '${targets.fatG.round()} g',
-              onTap: () => _editTargetDialog(
-                context,
-                title: 'Fat Target',
-                unit: 'g',
-                currentValue: targets.fatG,
-                onSave: (v) =>
-                    controller.updateNutritionTargets(targets.copyWith(fatG: v)),
-              ),
-            ),
-            const SizedBox(height: AnjaneyaSpace.lg),
             const _SectionLabel('GUIDE'),
             _ActionRow(
               title: 'App Walkthrough',
