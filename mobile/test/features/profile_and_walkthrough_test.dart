@@ -248,11 +248,35 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Add Your API Keys'), findsOneWidget);
 
-        // Skip tour dismisses walkthrough completely
+        // Skip tour dismisses walkthrough and opens Settings with API key prompt
         await tester.tap(find.byKey(const Key('walkthrough_skip_tour')));
         await tester.pumpAndSettle();
         expect(find.text('Add Your API Keys'), findsNothing);
         expect(controller.hasCompletedWalkthrough, isTrue);
+
+        // User is taken to Settings and prompted to set up API keys
+        expect(find.text('SETTINGS'), findsOneWidget);
+        expect(find.text('Set Up Your API Keys'), findsOneWidget);
+        expect(
+          find.textContaining('won’t work until your API keys'),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('api_prompt_later_button')));
+        await tester.pumpAndSettle();
+
+        // Cleaned-up Settings: no Offline Whisper Fallback, no BYOK on Groq, no API key subtitles
+        expect(find.text('Offline Whisper Fallback'), findsNothing);
+        expect(find.text('Groq API Key (BYOK)'), findsNothing);
+        expect(find.text('Groq API Key'), findsOneWidget);
+        expect(find.text('Sarvam AI Key'), findsOneWidget);
+        expect(
+          find.text('Whisper v3 Turbo STT + Llama 3.3 Meal LLM'),
+          findsNothing,
+        );
+
+        // Return to Home
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
 
         // Sync button removed from Home top nav bar
         expect(find.byTooltip('Process offline queue'), findsNothing);

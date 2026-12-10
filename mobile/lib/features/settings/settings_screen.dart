@@ -61,8 +61,99 @@ const _geminiGuide = _ApiKeyGuide(
 
 /// Minimal, borderless Settings screen separated strictly by razor-thin
 /// hairlines and quiet uppercase section labels.
-class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({
+    super.key,
+    this.promptApiKeySetup = false,
+  });
+
+  /// When true (after finishing the app walkthrough), shows a subtle popup
+  /// directing the user to follow the Setup Guide to configure their API keys.
+  final bool promptApiKeySetup;
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool _promptShown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.promptApiKeySetup) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _promptShown) return;
+        _promptShown = true;
+        _showPostWalkthroughApiPrompt(context);
+      });
+    }
+  }
+
+  Future<void> _showPostWalkthroughApiPrompt(BuildContext context) async {
+    final openGuide = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        key: const Key('post_walkthrough_api_prompt'),
+        backgroundColor: AnjaneyaColors.surfaceElevated,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
+          side: BorderSide(
+            color: AnjaneyaColors.accent.withValues(alpha: 0.35),
+          ),
+        ),
+        title: Row(
+          children: [
+            const Icon(
+              Icons.key_rounded,
+              size: 20,
+              color: AnjaneyaColors.accent,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Set Up Your API Keys',
+                style: AnjaneyaTypography.sectionTitle,
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Anjaneya won’t work until your API keys are configured. Tap Setup Guide below for quick links and step-by-step instructions to add your keys.',
+          style: AnjaneyaTypography.bodyMuted.copyWith(height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('api_prompt_later_button'),
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text(
+              'Later',
+              style: TextStyle(color: AnjaneyaColors.textMuted),
+            ),
+          ),
+          TextButton(
+            key: const Key('api_prompt_guide_button'),
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text(
+              'Open Setup Guide',
+              style: TextStyle(
+                color: AnjaneyaColors.accent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (openGuide == true && context.mounted) {
+      await _showApiKeyGuideDialog(
+        context,
+        guides: const [_sarvamGuide, _groqGuide, _geminiGuide],
+        title: 'API Key Setup Guide',
+      );
+    }
+  }
 
   String _maskApiKey(String key) {
     final trimmed = key.trim();
@@ -353,14 +444,13 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
             _ActionRow(
-              title: 'Sarvam AI Key (Primary STT)',
-              subtitle: 'Saaras v4 · Primary speech recognition',
+              title: 'Sarvam AI Key',
               trailing: _maskApiKey(controller.sarvamApiKey),
               accentTrailing: controller.hasSarvamApiKey,
               dangerTrailing: !controller.hasCloudSttKey,
               onTap: () => _editApiKeyDialog(
                 context,
-                title: 'Sarvam AI API Key (BYOK)',
+                title: 'Sarvam AI API Key',
                 description:
                     'Stored locally on this phone only. Used as primary speech-to-text via Sarvam Saaras v4.',
                 hintText: 'Paste your Sarvam AI subscription key',
@@ -371,14 +461,13 @@ class SettingsScreen extends StatelessWidget {
             ),
             const _Hairline(),
             _ActionRow(
-              title: 'Groq API Key (BYOK)',
-              subtitle: 'Whisper v3 Turbo STT + Llama 3.3 Meal LLM',
+              title: 'Groq API Key',
               trailing: _maskApiKey(controller.groqApiKey),
               accentTrailing: controller.hasGroqApiKey,
               dangerTrailing: !controller.hasMealLlmKey,
               onTap: () => _editApiKeyDialog(
                 context,
-                title: 'Groq API Key (BYOK)',
+                title: 'Groq API Key',
                 description:
                     'Stored locally on this phone only. Powers non-staple meal parsing (Llama 3.3) and automatic STT fallback.',
                 hintText: 'Paste your Groq API key (gsk_...)',
@@ -390,12 +479,11 @@ class SettingsScreen extends StatelessWidget {
             const _Hairline(),
             _ActionRow(
               title: 'Gemini API Key (Optional)',
-              subtitle: 'Gemini 3.1 Flash-Lite · Meal LLM fallback',
               trailing: _maskApiKey(controller.cloudApiKey),
               accentTrailing: controller.hasCloudApiKey,
               onTap: () => _editApiKeyDialog(
                 context,
-                title: 'Gemini API Key (BYOK)',
+                title: 'Gemini API Key',
                 description:
                     'Stored locally on this phone only. Optional fallback for non-staple meals if Groq is unavailable.',
                 hintText: 'Paste your Google AI Studio key',
@@ -403,20 +491,6 @@ class SettingsScreen extends StatelessWidget {
                 guide: _geminiGuide,
                 onSave: controller.setCloudApiKey,
               ),
-            ),
-            const _Hairline(),
-            _ActionRow(
-              title: 'Offline Whisper Fallback',
-              subtitle: 'Whisper Base EN (int8) · No-signal backup',
-              trailing: controller.hasSttModelDir
-                  ? (controller.isSttLoading ? 'Loading...' : 'Installed')
-                  : 'Not installed',
-              accentTrailing: controller.hasSttModelDir,
-              dangerTrailing:
-                  !controller.hasCloudSttKey && !controller.hasSttModelDir,
-              onTap: controller.isSttLoading || !controller.hasSttModelDir
-                  ? null
-                  : () => controller.ensureSttReady(),
             ),
 
             const SizedBox(height: AnjaneyaSpace.xl),

@@ -181,13 +181,16 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
     }
   }
 
-  void _openSettings(BuildContext context) {
+  void _openSettings(
+    BuildContext context, {
+    bool promptApiKeySetup = false,
+  }) {
     final controller = AppScope.of(context);
     Navigator.of(context).push(
       _liquidRoute(
         AppScope(
           controller: controller,
-          child: const SettingsScreen(),
+          child: SettingsScreen(promptApiKeySetup: promptApiKeySetup),
         ),
       ),
     );
@@ -312,7 +315,10 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
             onSelectTab: (index) => _selectTab(controller, index),
             onOpenSettings: () => _openSettings(context),
             onOpenProfile: () => _openProfile(context),
-            onFinish: () => controller.completeWalkthrough(),
+            onFinish: () {
+              unawaited(controller.completeWalkthrough());
+              _openSettings(context, promptApiKeySetup: true);
+            },
           ),
       ],
     );
