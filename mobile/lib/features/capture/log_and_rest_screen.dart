@@ -76,7 +76,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
   @override
   void initState() {
     super.initState();
-    _exampleTicker = Timer.periodic(const Duration(seconds: 4), (_) {
+    _exampleTicker = Timer.periodic(const Duration(milliseconds: 2667), (_) {
       if (!mounted || _lastTranscript != null || _isHoldingMic || _isBusy) {
         return;
       }
