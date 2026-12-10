@@ -5,6 +5,8 @@ import '../../core/services/app_controller.dart';
 import '../../core/theme/anjaneya_tokens.dart';
 import '../../core/theme/anjaneya_widgets.dart';
 import '../../core/theme/date_formatters.dart';
+import '../profile/user_profile.dart';
+import '../share/anjaneya_share_card.dart';
 import 'edit_workout_set_sheet.dart';
 import 'history_calendar_sheet.dart';
 import 'muscle_sculpt_3d.dart';
@@ -114,6 +116,40 @@ class WorkoutsScreen extends StatelessWidget {
                             style: AnjaneyaTypography.heroTitle,
                           ),
                         ),
+                        if (daySets.isNotEmpty) ...[
+                          IconButton(
+                            tooltip: 'Share session card',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () {
+                              final dayPrs = daySets
+                                  .where((s) => prSetIds.contains(s.id))
+                                  .length;
+                              final activeDates = {
+                                for (final s in allSets) s.loggedDate,
+                              };
+                              final streaks = ActivityAnalytics.computeStreaks(
+                                today: controller.now,
+                                activeDateKeys: activeDates,
+                                restDays:
+                                    controller.userProfile?.restDays ?? const {},
+                              );
+                              showAnjaneyaShareSheet(
+                                context,
+                                date: selectedDate,
+                                daySets: daySets,
+                                prsHit: dayPrs,
+                                currentStreak: streaks.currentStreak,
+                                athleteName: controller.userProfile?.name,
+                              );
+                            },
+                            icon: const Icon(
+                              Icons.ios_share_rounded,
+                              size: 18,
+                              color: AnjaneyaColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
                         InkWell(
                           onTap: () => showAddWorkoutSetSheet(context),
                           borderRadius:
