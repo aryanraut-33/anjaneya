@@ -258,22 +258,11 @@
                   });
                   bodyMeshes.push(child);
                 }
-                pivot.add(gltf.scene);
-                applyActivations(pendingActivations);
               });
-            } else {
-              child.material = new THREE.MeshStandardMaterial({
-                vertexColors: true,
-                roughness: 0.48,
-                metalness: 0.32
-              });
-              bodyMeshes.push(child);
-            }
-          });
-          pivot.add(gltf.scene);
-          applyActivations(pendingActivations);
-        });
-      };
+              pivot.add(gltf.scene);
+              applyActivations(pendingActivations);
+            });
+          };
 
           window.setMuscleActivations = function (jsonStr) {
             try {
