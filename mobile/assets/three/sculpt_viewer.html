@@ -186,11 +186,90 @@
         return bytes.buffer;
       }
 
+      function isInBriefsZone(x, y, z) {
+        const ax = Math.abs(x);
+        if (ax > 0.25 || y > 0.105 || y < -0.145) return false;
+        if (z >= 0) {
+          // Clean athletic brief leg-cut in front: covers crotch down to -0.140,
+          // curving cleanly up toward the outer hip crease.
+          const frontBottom = -0.140 + Math.max(0, (ax - 0.055) * 0.45);
+          return y >= frontBottom;
+        }
+        // Full buttocks coverage in back down to glute fold
+        return y >= -0.130;
+      }
+
+      function buildFittedBriefsMesh(sourceMesh) {
+        const srcGeo = sourceMesh.geometry;
+        const pos = srcGeo.attributes.position;
+        const norm = srcGeo.attributes.normal;
+        const idx = srcGeo.index;
+
+        const outPos = [];
+        const outCol = [];
+
+        const triCount = idx ? idx.count / 3 : pos.count / 3;
+        for (let t = 0; t < triCount; t++) {
+          const i0 = idx ? idx.getX(t * 3) : t * 3;
+          const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+          const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+
+          const cx = (pos.getX(i0) + pos.getX(i1) + pos.getX(i2)) / 3;
+          const cy = (pos.getY(i0) + pos.getY(i1) + pos.getY(i2)) / 3;
+          const cz = (pos.getZ(i0) + pos.getZ(i1) + pos.getZ(i2)) / 3;
+
+          if (!isInBriefsZone(cx, cy, cz)) continue;
+
+          const indices = [i0, i1, i2];
+          for (let k = 0; k < 3; k++) {
+            const vi = indices[k];
+            let vx = pos.getX(vi);
+            let vy = pos.getY(vi);
+            let vz = pos.getZ(vi);
+            const nx = norm.getX(vi);
+            const ny = norm.getY(vi);
+            const nz = norm.getZ(vi);
+
+            // Smooth front pouch slightly so fabric drapes cleanly over anatomy
+            const frontMask =
+              vz > 0.03 ? Math.exp(-Math.pow(vx / 0.08, 2) - Math.pow((vy + 0.05) / 0.09, 2)) : 0;
+            const offset = 0.0085 + frontMask * 0.012;
+            vx += nx * offset;
+            vy += ny * offset;
+            vz += nz * offset;
+            outPos.push(vx, vy, vz);
+
+            // Subtle matte obsidian fabric with a thin burnished-gold waistband trim
+            const isWaistband = vy >= 0.088 && vy <= 0.106;
+            if (isWaistband) {
+              outCol.push(0.55, 0.43, 0.25);
+            } else {
+              outCol.push(0.055, 0.058, 0.072);
+            }
+          }
+        }
+
+        if (outPos.length === 0) return null;
+        const briefsGeo = new THREE.BufferGeometry();
+        briefsGeo.setAttribute('position', new THREE.Float32BufferAttribute(outPos, 3));
+        briefsGeo.setAttribute('color', new THREE.Float32BufferAttribute(outCol, 3));
+        briefsGeo.computeVertexNormals();
+
+        const briefsMat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.86,
+          metalness: 0.12,
+          side: THREE.DoubleSide
+        });
+        return new THREE.Mesh(briefsGeo, briefsMat);
+      }
+
       window.loadModelBase64 = function (b64) {
         const loader = new THREE.GLTFLoader();
         const buffer = decodeBase64ToArrayBuffer(b64);
         loader.parse(buffer, '', function (gltf) {
           bodyMeshes = [];
+          const briefsToAdd = [];
           gltf.scene.traverse(function (child) {
             if (child.isMesh) {
               child.geometry.computeVertexNormals();
@@ -200,8 +279,13 @@
                 metalness: 0.32
               });
               bodyMeshes.push(child);
+              const briefs = buildFittedBriefsMesh(child);
+              if (briefs) briefsToAdd.push(briefs);
             }
           });
+          for (const b of briefsToAdd) {
+            gltf.scene.add(b);
+          }
           pivot.add(gltf.scene);
           applyActivations(pendingActivations);
         });
