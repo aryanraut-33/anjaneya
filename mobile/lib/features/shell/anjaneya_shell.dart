@@ -14,9 +14,47 @@ import '../timer/rest_timer_controller.dart';
 import '../workouts/workouts_screen.dart';
 
 /// Root navigation shell with a frosted liquid-glass floating capsule dock:
-/// `Home` · `Workouts` · centered burnished-gold `LOG` Mic puck · `Meals` · `Staples`.
-class AnjaneyaShell extends StatelessWidget {
+/// `Home` · `Workouts` · centered burnished-gold `LOG` Mic puck · `Meals` · `Staples`,
+/// plus smooth horizontal swipe gestures between tabs.
+class AnjaneyaShell extends StatefulWidget {
   const AnjaneyaShell({super.key});
+
+  @override
+  State<AnjaneyaShell> createState() => _AnjaneyaShellState();
+}
+
+class _AnjaneyaShellState extends State<AnjaneyaShell> {
+  PageController? _pageController;
+  int _lastSyncedTab = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final controller = AppScope.of(context);
+    final activeTab = controller.activeTabIndex;
+    if (_pageController == null) {
+      _lastSyncedTab = activeTab;
+      _pageController = PageController(initialPage: activeTab);
+    } else if (activeTab != _lastSyncedTab) {
+      _lastSyncedTab = activeTab;
+      if (_pageController!.hasClients) {
+        final currentPage = _pageController!.page?.round();
+        if (currentPage != activeTab) {
+          _pageController!.animateToPage(
+            activeTab,
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController?.dispose();
+    super.dispose();
+  }
 
   Route<void> _liquidRoute(Widget child) {
     return PageRouteBuilder<void>(
@@ -80,8 +118,12 @@ class AnjaneyaShell extends StatelessWidget {
           Expanded(
             child: Stack(
               children: [
-                IndexedStack(
-                  index: activeTab,
+                PageView(
+                  controller: _pageController,
+                  onPageChanged: (index) {
+                    _lastSyncedTab = index;
+                    controller.setActiveTab(index);
+                  },
                   children: [
                     HomeScreen(
                       onOpenSettings: () => _openSettings(context),

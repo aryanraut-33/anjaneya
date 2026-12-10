@@ -115,6 +115,17 @@ void main() {
       expect(find.text('ANJANEYA'), findsOneWidget);
       expect(find.text('7-DAY RHYTHM'), findsOneWidget);
 
+      // Horizontal swipe from Home -> Workouts and back Workouts -> Home
+      await tester.drag(find.byType(PageView), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('WORKOUTS'), findsOneWidget);
+      expect(controller.activeTabIndex, 1);
+
+      await tester.drag(find.byType(PageView), const Offset(300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('ANJANEYA'), findsOneWidget);
+      expect(controller.activeTabIndex, 0);
+
       await tester.tap(find.text('Workouts'));
       await tester.pumpAndSettle();
       expect(find.text('WORKOUTS'), findsOneWidget);
