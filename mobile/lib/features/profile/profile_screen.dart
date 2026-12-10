@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/database/app_database.dart';
@@ -293,14 +295,16 @@ class _ProfileBody extends StatelessWidget {
                       ),
                     ],
 
-                    // 2. Editorial Streak & Lifetime Growth Hero (zero box, zero dividers)
-                    const SizedBox(height: AnjaneyaSpace.xxl),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Expanded(
-                          flex: 5,
-                          child: Column(
+                    // 2. Compact Editorial Streak + Best / Volume Lockup
+                    const SizedBox(height: AnjaneyaSpace.xl),
+                    IntrinsicHeight(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          // Hero Streak (left anchor)
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
@@ -311,9 +315,9 @@ class _ProfileBody extends StatelessWidget {
                                     '${streaks.currentStreak}',
                                     style: AnjaneyaTypography.displayTitle
                                         .copyWith(
-                                      fontSize: 42,
+                                      fontSize: 44,
                                       height: 1.0,
-                                      letterSpacing: -0.5,
+                                      letterSpacing: -0.6,
                                       color: AnjaneyaColors.heatmapGreen4,
                                       fontFeatures: AnjaneyaTypography.tabular,
                                     ),
@@ -329,43 +333,68 @@ class _ProfileBody extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 5),
                               const Text(
                                 'CURRENT STREAK',
                                 style: AnjaneyaTypography.microLabel,
                               ),
                             ],
                           ),
-                        ),
-                        Expanded(
-                          flex: 3,
-                          child: _EditorialStatColumn(
-                            label: 'BEST',
-                            value: '${streaks.longestStreak}d',
-                            valueColor: AnjaneyaColors.accent,
+                          // Feathered vertical gold filament
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: Container(
+                              width: 1,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    AnjaneyaColors.accent.withValues(alpha: 0.0),
+                                    AnjaneyaColors.accent
+                                        .withValues(alpha: 0.38),
+                                    AnjaneyaColors.accent.withValues(alpha: 0.0),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                        Expanded(
-                          flex: 4,
-                          child: _EditorialStatColumn(
-                            label: 'LIFETIME VOL',
-                            value:
-                                '${AnjaneyaFormatters.wholeWithCommas(lifetimeVolumeKg)} kg',
-                            alignEnd: true,
+                          // Compact stacked Best & Lifetime Volume
+                          Flexible(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _CompactMetricLine(
+                                  label: 'BEST',
+                                  value: '${streaks.longestStreak}d',
+                                  valueColor: AnjaneyaColors.accent,
+                                ),
+                                const SizedBox(height: 10),
+                                _CompactMetricLine(
+                                  label: 'LIFETIME',
+                                  value:
+                                      '${AnjaneyaFormatters.wholeWithCommas(lifetimeVolumeKg)} kg',
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
 
+                    const _EditorialHorizonDivider(),
+
                     // 3. Open-Canvas GitHub Activity Heatmap
-                    const SizedBox(height: 36),
                     ActivityHeatmapCard(
                       cells: heatmapCells,
                       streaks: streaks,
                     ),
 
+                    const _EditorialHorizonDivider(),
+
                     // 4. Open-Canvas Weight Progression Curve
-                    const SizedBox(height: 36),
                     WeightProgressionCard(
                       checkIns: checkIns,
                       currentWeightKg: profile.currentWeightKg,
@@ -373,8 +402,9 @@ class _ProfileBody extends StatelessWidget {
                       onLogWeight: () => showWeeklyCheckInSheet(context),
                     ),
 
+                    const _EditorialHorizonDivider(),
+
                     // 5. Daily Targets (part of User Profile, open typographic strip)
-                    const SizedBox(height: 36),
                     Row(
                       children: [
                         const Expanded(
@@ -440,8 +470,9 @@ class _ProfileBody extends StatelessWidget {
                       ],
                     ),
 
+                    const _EditorialHorizonDivider(),
+
                     // 6. Athlete Details — 2-Column Editorial Grid (zero divider lines)
-                    const SizedBox(height: 36),
                     const Text(
                       'ATHLETE DETAILS',
                       style: AnjaneyaTypography.microLabel,
@@ -574,41 +605,97 @@ class _ProfileBody extends StatelessWidget {
   }
 }
 
-class _EditorialStatColumn extends StatelessWidget {
-  const _EditorialStatColumn({
+class _EditorialHorizonDivider extends StatelessWidget {
+  const _EditorialHorizonDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 28),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              height: 1,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    AnjaneyaColors.accent.withValues(alpha: 0.0),
+                    AnjaneyaColors.accent.withValues(alpha: 0.28),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Transform.rotate(
+              angle: math.pi / 4,
+              child: Container(
+                width: 4.5,
+                height: 4.5,
+                decoration: BoxDecoration(
+                  color: AnjaneyaColors.accent.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(1),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Container(
+              height: 1,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    AnjaneyaColors.accent.withValues(alpha: 0.28),
+                    AnjaneyaColors.accent.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactMetricLine extends StatelessWidget {
+  const _CompactMetricLine({
     required this.label,
     required this.value,
     this.valueColor,
-    this.alignEnd = false,
   });
 
   final String label;
   final String value;
   final Color? valueColor;
-  final bool alignEnd;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment:
-          alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: alignEnd ? Alignment.centerRight : Alignment.centerLeft,
-          child: Text(
-            value,
-            maxLines: 1,
-            style: AnjaneyaTypography.metricLarge.copyWith(
-              fontSize: 19,
-              color: valueColor ?? AnjaneyaColors.textPrimary,
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
         Text(
           label,
           style: AnjaneyaTypography.microLabel.copyWith(fontSize: 9.5),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: AnjaneyaTypography.metricValue.copyWith(
+                fontSize: 15,
+                color: valueColor ?? AnjaneyaColors.textPrimary,
+              ),
+            ),
+          ),
         ),
       ],
     );
