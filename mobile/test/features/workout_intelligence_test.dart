@@ -261,7 +261,8 @@ void main() {
     );
     await tester.tap(find.text('Front Only'));
     await tester.pumpAndSettle();
-    expect(find.text('BACK'), findsNothing);
+    expect(find.image(const AssetImage('assets/images/sculpt_front_base.png')), findsOneWidget);
+    expect(find.image(const AssetImage('assets/images/sculpt_back_base.png')), findsNothing);
 
     // Close and open back-targeted session (Lat Pulldown)
     await tester.tap(find.byTooltip('Close'));
@@ -290,7 +291,9 @@ void main() {
     );
     await tester.tap(find.text('With Back'));
     await tester.pumpAndSettle();
-    expect(find.text('FRONT'), findsOneWidget);
-    expect(find.text('BACK'), findsOneWidget);
+    expect(find.image(const AssetImage('assets/images/sculpt_front_base.png')), findsOneWidget);
+    expect(find.image(const AssetImage('assets/images/sculpt_back_base.png')), findsOneWidget);
+    expect(find.text('FRONT'), findsNothing);
+    expect(find.text('BACK'), findsNothing);
   });
 }

@@ -135,41 +135,42 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
           ),
         ),
         const SizedBox(height: AnjaneyaSpace.md),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 18, right: 8),
-              child: Column(
-                children: List.generate(7, (row) {
-                  final label = switch (row) {
-                    0 => 'M',
-                    2 => 'W',
-                    4 => 'F',
-                    6 => 'S',
-                    _ => '',
-                  };
-                  return SizedBox(
-                    height: cellSize + cellGap,
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        label,
-                        style: AnjaneyaTypography.microLabel.copyWith(
-                          fontSize: 9,
-                          letterSpacing: 0,
+        Center(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            reverse: true,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 18, right: 8),
+                  child: Column(
+                    children: List.generate(7, (row) {
+                      final label = switch (row) {
+                        0 => 'M',
+                        2 => 'W',
+                        4 => 'F',
+                        6 => 'S',
+                        _ => '',
+                      };
+                      return SizedBox(
+                        height: cellSize + cellGap,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            label,
+                            style: AnjaneyaTypography.microLabel.copyWith(
+                              fontSize: 9,
+                              letterSpacing: 0,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                reverse: true,
-                child: Column(
+                      );
+                    }),
+                  ),
+                ),
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SizedBox(
@@ -201,7 +202,9 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
                     Row(
                       children: List.generate(totalWeeks, (w) {
                         return Padding(
-                          padding: const EdgeInsets.only(right: cellGap),
+                          padding: EdgeInsets.only(
+                            right: w < totalWeeks - 1 ? cellGap : 0,
+                          ),
                           child: Column(
                             children: List.generate(7, (row) {
                               final cell = widget.cells[w * 7 + row];
@@ -242,9 +245,9 @@ class _ActivityHeatmapCardState extends State<ActivityHeatmapCard> {
                     ),
                   ],
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
         const SizedBox(height: AnjaneyaSpace.sm),
         Row(

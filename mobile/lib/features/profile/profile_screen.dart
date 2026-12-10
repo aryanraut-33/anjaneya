@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/database/app_database.dart';
@@ -635,51 +633,12 @@ class _EditorialHorizonDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 28),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              height: 1,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AnjaneyaColors.accent.withValues(alpha: 0.0),
-                    AnjaneyaColors.accent.withValues(alpha: 0.28),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Transform.rotate(
-              angle: math.pi / 4,
-              child: Container(
-                width: 4.5,
-                height: 4.5,
-                decoration: BoxDecoration(
-                  color: AnjaneyaColors.accent.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(1),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: Container(
-              height: 1,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AnjaneyaColors.accent.withValues(alpha: 0.28),
-                    AnjaneyaColors.accent.withValues(alpha: 0.0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 24),
+      child: Divider(
+        height: 1,
+        thickness: 1,
+        color: AnjaneyaColors.hairline,
       ),
     );
   }

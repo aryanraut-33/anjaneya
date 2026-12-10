@@ -214,12 +214,6 @@ class _AnjaneyaPosterCanvas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeLabels = muscles.keys
-        .where((g) => g != MuscleGroup.neutral)
-        .map((g) => g.displayName)
-        .take(3)
-        .toList(growable: false);
-
     return Container(
       decoration: BoxDecoration(
         color: AnjaneyaColors.background,
@@ -282,18 +276,7 @@ class _AnjaneyaPosterCanvas extends StatelessWidget {
                     child: _PosterSculptComposite(muscles: muscles),
                   ),
                 ),
-                if (activeLabels.isNotEmpty) ...[
-                  Text(
-                    activeLabels.join('  ·  '),
-                    textAlign: TextAlign.center,
-                    style: AnjaneyaTypography.microLabel.copyWith(
-                      fontSize: 8.5,
-                      color: AnjaneyaColors.accent,
-                      letterSpacing: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
+                const SizedBox(height: 10),
                 // Feathered gold horizon divider
                 Row(
                   children: [
@@ -460,46 +443,16 @@ class _PosterSculptComposite extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Expanded(
-          child: Column(
-            children: [
-              Expanded(
-                child: buildFigure(
-                  'assets/images/sculpt_front_base.png',
-                  frontLayers,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'FRONT',
-                style: AnjaneyaTypography.microLabel.copyWith(
-                  fontSize: 7,
-                  letterSpacing: 1.0,
-                  color: AnjaneyaColors.textSubtle,
-                ),
-              ),
-            ],
+          child: buildFigure(
+            'assets/images/sculpt_front_base.png',
+            frontLayers,
           ),
         ),
         const SizedBox(width: 6),
         Expanded(
-          child: Column(
-            children: [
-              Expanded(
-                child: buildFigure(
-                  'assets/images/sculpt_back_base.png',
-                  backLayers,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'BACK',
-                style: AnjaneyaTypography.microLabel.copyWith(
-                  fontSize: 7,
-                  letterSpacing: 1.0,
-                  color: AnjaneyaColors.textSubtle,
-                ),
-              ),
-            ],
+          child: buildFigure(
+            'assets/images/sculpt_back_base.png',
+            backLayers,
           ),
         ),
       ],

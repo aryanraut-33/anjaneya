@@ -72,6 +72,7 @@ class AnjaneyaShell extends StatefulWidget {
 class _AnjaneyaShellState extends State<AnjaneyaShell> {
   PageController? _pageController;
   bool _isAnimatingTab = false;
+  bool _openingLogFromSwipe = false;
 
   @override
   void didChangeDependencies() {
@@ -165,9 +166,9 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
     );
   }
 
-  void _openLogAndRest(BuildContext context) {
+  Future<void> _openLogAndRest(BuildContext context) async {
     final controller = AppScope.of(context);
-    Navigator.of(context).push(
+    await Navigator.of(context).push(
       _liquidRoute(
         AppScope(
           controller: controller,
@@ -218,40 +219,56 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
               Expanded(
                 child: Stack(
                   children: [
-                    PageView(
-                      controller: _pageController,
-                      physics: const _FluidPageScrollPhysics(
-                        parent: BouncingScrollPhysics(),
-                      ),
-                      onPageChanged: (index) {
-                        if (!_isAnimatingTab) {
-                          controller.setActiveTab(index);
+                    NotificationListener<ScrollUpdateNotification>(
+                      onNotification: (notification) {
+                        if (activeTab == 0 &&
+                            !_openingLogFromSwipe &&
+                            notification.dragDetails != null &&
+                            notification.metrics.pixels < -48.0) {
+                          _openingLogFromSwipe = true;
+                          _openLogAndRest(context).whenComplete(() {
+                            if (mounted) {
+                              _openingLogFromSwipe = false;
+                            }
+                          });
                         }
+                        return false;
                       },
-                      children: [
-                        _buildFluidPage(
-                          0,
-                          HomeScreen(
-                            onOpenSettings: () => _openSettings(context),
-                            onOpenProfile: () => _openProfile(context),
-                            onOpenLogAndRest: () => _openLogAndRest(context),
-                            onOpenWorkouts: () => _selectTab(controller, 1),
-                          ),
+                      child: PageView(
+                        controller: _pageController,
+                        physics: const _FluidPageScrollPhysics(
+                          parent: BouncingScrollPhysics(),
                         ),
-                        _buildFluidPage(
-                          1,
-                          WorkoutsScreen(
-                            onOpenLogAndRest: () => _openLogAndRest(context),
+                        onPageChanged: (index) {
+                          if (!_isAnimatingTab) {
+                            controller.setActiveTab(index);
+                          }
+                        },
+                        children: [
+                          _buildFluidPage(
+                            0,
+                            HomeScreen(
+                              onOpenSettings: () => _openSettings(context),
+                              onOpenProfile: () => _openProfile(context),
+                              onOpenLogAndRest: () => _openLogAndRest(context),
+                              onOpenWorkouts: () => _selectTab(controller, 1),
+                            ),
                           ),
-                        ),
-                        _buildFluidPage(
-                          2,
-                          MealsScreen(
-                            onOpenLogAndRest: () => _openLogAndRest(context),
+                          _buildFluidPage(
+                            1,
+                            WorkoutsScreen(
+                              onOpenLogAndRest: () => _openLogAndRest(context),
+                            ),
                           ),
-                        ),
-                        _buildFluidPage(3, const StaplesScreen()),
-                      ],
+                          _buildFluidPage(
+                            2,
+                            MealsScreen(
+                              onOpenLogAndRest: () => _openLogAndRest(context),
+                            ),
+                          ),
+                          _buildFluidPage(3, const StaplesScreen()),
+                        ],
+                      ),
                     ),
                     if (timer.isRunning || timer.isAlarmRinging)
                       Positioned(
