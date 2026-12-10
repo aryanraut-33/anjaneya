@@ -151,12 +151,17 @@
           return Math.min(1, Math.max(0, w));
         }
 
-        // Base matte obsidian clay & burnished gold linear colors
+        // Base matte obsidian clay, bright burnished gold (today), warm amber (24-48h recovery)
         const baseR = 0.13, baseG = 0.138, baseB = 0.17;
         const goldR = 0.86, goldG = 0.67, goldB = 0.36;
+        const amberR = 0.72, amberG = 0.36, amberB = 0.16;
+        let pendingRecovery = {};
 
-        function applyActivations(act) {
+        function applyActivations(act, rec) {
           pendingActivations = act || {};
+          if (rec !== undefined) {
+            pendingRecovery = rec || {};
+          }
           for (const mesh of bodyMeshes) {
             const pos = mesh.geometry.attributes.position;
             let col = mesh.geometry.attributes.color;
@@ -168,14 +173,25 @@
               const x = pos.getX(i);
               const y = pos.getY(i);
               const z = pos.getZ(i);
-              const w = computeMuscleWeight(x, y, z, pendingActivations);
-              const t = Math.pow(w, 0.85);
-              col.setXYZ(
-                i,
-                baseR + (goldR - baseR) * t,
-                baseG + (goldG - baseG) * t,
-                baseB + (goldB - baseB) * t
-              );
+              const wToday = computeMuscleWeight(x, y, z, pendingActivations);
+              const wRec = computeMuscleWeight(x, y, z, pendingRecovery);
+              if (wToday >= wRec) {
+                const t = Math.pow(wToday, 0.85);
+                col.setXYZ(
+                  i,
+                  baseR + (goldR - baseR) * t,
+                  baseG + (goldG - baseG) * t,
+                  baseB + (goldB - baseB) * t
+                );
+              } else {
+                const t = Math.pow(wRec, 0.85);
+                col.setXYZ(
+                  i,
+                  baseR + (amberR - baseR) * t,
+                  baseG + (amberG - baseG) * t,
+                  baseB + (amberB - baseB) * t
+                );
+              }
             }
             col.needsUpdate = true;
           }
@@ -216,18 +232,18 @@
 
         const fabricBump = createWovenFabricBumpTexture();
 
-      function applyCylindricalUVs(geo) {
-        const pos = geo.attributes.position;
-        const uvs = new Float32Array(pos.count * 2);
-        for (let i = 0; i < pos.count; i++) {
-          const x = pos.getX(i);
-          const y = pos.getY(i);
-          const z = pos.getZ(i);
-          uvs[i * 2] = Math.atan2(x, z) / (2 * Math.PI) + 0.5;
-          uvs[i * 2 + 1] = (y + 0.162) / 0.254;
+        function applyCylindricalUVs(geo) {
+          const pos = geo.attributes.position;
+          const uvs = new Float32Array(pos.count * 2);
+          for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i);
+            const y = pos.getY(i);
+            const z = pos.getZ(i);
+            uvs[i * 2] = Math.atan2(x, z) / (2 * Math.PI) + 0.5;
+            uvs[i * 2 + 1] = (y + 0.162) / 0.254;
+          }
+          geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
         }
-        geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-      }
 
           window.loadModelBase64 = function (b64) {
             const loader = new THREE.GLTFLoader();
@@ -264,82 +280,90 @@
             });
           };
 
-          window.setMuscleActivations = function (jsonStr) {
-            try {
-              applyActivations(typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr);
-            } catch (_) { }
-          };
+    window.setMuscleActivations = function (jsonStr) {
+      try {
+        applyActivations(typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr, {});
+      } catch (_) { }
+    };
 
-          // Interactive 360-degree drag orbit + smooth inertia
-          let yaw = 0.28;
-          let targetYaw = 0.28;
-          let pitch = 0.06;
-          let targetPitch = 0.06;
-          let dragging = false;
-          let lastX = 0;
-          let lastY = 0;
-          let velocityX = 0;
-          let previewMode = false;
+    window.setMuscleRecovery = function (todayJsonStr, recoveryJsonStr) {
+      try {
+        const todayObj = typeof todayJsonStr === 'string' ? JSON.parse(todayJsonStr) : todayJsonStr;
+        const recObj = typeof recoveryJsonStr === 'string' ? JSON.parse(recoveryJsonStr) : recoveryJsonStr;
+        applyActivations(todayObj, recObj);
+      } catch (_) { }
+    };
 
-          window.setPreviewMode = function (enabled) {
-            previewMode = !!enabled;
-            camera.position.set(0, 0.04, previewMode ? 3.85 : 3.45);
-          };
+    // Interactive 360-degree drag orbit + smooth inertia
+    let yaw = 0.28;
+    let targetYaw = 0.28;
+    let pitch = 0.06;
+    let targetPitch = 0.06;
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    let velocityX = 0;
+    let previewMode = false;
 
-          window.setView = function (side) {
-            velocityX = 0;
-            targetPitch = 0.06;
-            targetYaw = side === 'back' ? Math.PI + 0.28 : 0.28;
-          };
+    window.setPreviewMode = function (enabled) {
+      previewMode = !!enabled;
+      camera.position.set(0, 0.04, previewMode ? 3.85 : 3.45);
+    };
 
-          const dom = renderer.domElement;
-          dom.addEventListener('pointerdown', function (e) {
-            dragging = true;
-            lastX = e.clientX;
-            lastY = e.clientY;
-            velocityX = 0;
-            if (dom.setPointerCapture) dom.setPointerCapture(e.pointerId);
-          });
-          dom.addEventListener('pointermove', function (e) {
-            if (!dragging) return;
-            const dx = e.clientX - lastX;
-            const dy = e.clientY - lastY;
-            lastX = e.clientX;
-            lastY = e.clientY;
-            velocityX = dx * 0.012;
-            targetYaw += velocityX;
-            targetPitch = Math.max(-0.42, Math.min(0.42, targetPitch + dy * 0.006));
-          });
-          function endDrag() {
-            dragging = false;
-          }
-          dom.addEventListener('pointerup', endDrag);
-          dom.addEventListener('pointercancel', endDrag);
+    window.setView = function (side) {
+      velocityX = 0;
+      targetPitch = 0.06;
+      targetYaw = side === 'back' ? Math.PI + 0.28 : 0.28;
+    };
 
-          window.addEventListener('resize', function () {
-            const w = window.innerWidth;
-            const h = Math.max(1, window.innerHeight);
-            camera.aspect = w / h;
-            camera.updateProjectionMatrix();
-            renderer.setSize(w, h);
-          });
+    const dom = renderer.domElement;
+    dom.addEventListener('pointerdown', function (e) {
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      velocityX = 0;
+      if (dom.setPointerCapture) dom.setPointerCapture(e.pointerId);
+    });
+    dom.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      velocityX = dx * 0.012;
+      targetYaw += velocityX;
+      targetPitch = Math.max(-0.42, Math.min(0.42, targetPitch + dy * 0.006));
+    });
+    function endDrag() {
+      dragging = false;
+    }
+    dom.addEventListener('pointerup', endDrag);
+    dom.addEventListener('pointercancel', endDrag);
 
-          function animate() {
-            requestAnimationFrame(animate);
-            if (previewMode) {
-              targetYaw += 0.012;
-            } else if (!dragging && Math.abs(velocityX) > 0.0005) {
-              targetYaw += velocityX;
-              velocityX *= 0.92;
-            }
-            yaw += (targetYaw - yaw) * 0.14;
-            pitch += (targetPitch - pitch) * 0.14;
-            pivot.rotation.y = yaw;
-            pivot.rotation.x = pitch;
-            renderer.render(scene, camera);
-          }
-          animate();
-        })();
+    window.addEventListener('resize', function () {
+      const w = window.innerWidth;
+      const h = Math.max(1, window.innerHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (previewMode) {
+        targetYaw += 0.012;
+      } else if (!dragging && Math.abs(velocityX) > 0.0005) {
+        targetYaw += velocityX;
+        velocityX *= 0.92;
+      }
+      yaw += (targetYaw - yaw) * 0.14;
+      pitch += (targetPitch - pitch) * 0.14;
+      pivot.rotation.y = yaw;
+      pivot.rotation.x = pitch;
+      renderer.render(scene, camera);
+    }
+    animate();
+        }) ();
   </script>
 </body>
 

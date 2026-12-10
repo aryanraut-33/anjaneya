@@ -10,6 +10,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/theme/anjaneya_tokens.dart';
+import 'workout_intelligence.dart';
 
 /// Major anatomical muscle groups illuminated on the 3D Workouts sculpt.
 enum MuscleGroup {
@@ -219,9 +220,13 @@ class MuscleSculptFloatingButton extends StatelessWidget {
   const MuscleSculptFloatingButton({
     super.key,
     required this.sets,
+    this.allSets = const [],
+    this.referenceDate,
   });
 
   final List<WorkoutSet> sets;
+  final List<WorkoutSet> allSets;
+  final DateTime? referenceDate;
 
   @override
   Widget build(BuildContext context) {
@@ -231,7 +236,12 @@ class MuscleSculptFloatingButton extends StatelessWidget {
       button: true,
       label: 'Open 3D Muscle Focus',
       child: GestureDetector(
-        onTap: () => showMuscleSculptModal(context, sets: sets),
+        onTap: () => showMuscleSculptModal(
+          context,
+          sets: sets,
+          allSets: allSets,
+          referenceDate: referenceDate,
+        ),
         child: ClipOval(
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
@@ -280,6 +290,8 @@ class MuscleSculptFloatingButton extends StatelessWidget {
 Future<void> showMuscleSculptModal(
   BuildContext context, {
   required List<WorkoutSet> sets,
+  List<WorkoutSet> allSets = const [],
+  DateTime? referenceDate,
 }) {
   return showGeneralDialog<void>(
     context: context,
@@ -287,7 +299,11 @@ Future<void> showMuscleSculptModal(
     barrierLabel: 'Close 3D Muscle Focus',
     barrierColor: const Color(0x00000000),
     transitionDuration: const Duration(milliseconds: 240),
-    pageBuilder: (dialogCtx, _, _) => _MuscleSculptModalOverlay(sets: sets),
+    pageBuilder: (dialogCtx, _, _) => _MuscleSculptModalOverlay(
+      sets: sets,
+      allSets: allSets,
+      referenceDate: referenceDate ?? DateTime.now(),
+    ),
     transitionBuilder: (_, animation, _, child) {
       final curved = CurvedAnimation(
         parent: animation,
@@ -306,9 +322,15 @@ Future<void> showMuscleSculptModal(
 }
 
 class _MuscleSculptModalOverlay extends StatefulWidget {
-  const _MuscleSculptModalOverlay({required this.sets});
+  const _MuscleSculptModalOverlay({
+    required this.sets,
+    required this.allSets,
+    required this.referenceDate,
+  });
 
   final List<WorkoutSet> sets;
+  final List<WorkoutSet> allSets;
+  final DateTime referenceDate;
 
   @override
   State<_MuscleSculptModalOverlay> createState() =>
@@ -316,10 +338,16 @@ class _MuscleSculptModalOverlay extends StatefulWidget {
 }
 
 class _MuscleSculptModalOverlayState extends State<_MuscleSculptModalOverlay> {
+  bool _showRecoveryMode = false;
+
   @override
   Widget build(BuildContext context) {
     final screenH = MediaQuery.sizeOf(context).height;
     final figureHeight = (screenH * 0.65).clamp(320.0, 620.0);
+    final recovery = MuscleRecoveryAnalyzer.compute(
+      allSets: widget.allSets.isNotEmpty ? widget.allSets : widget.sets,
+      referenceDate: widget.referenceDate,
+    );
 
     return Material(
       type: MaterialType.transparency,
@@ -364,16 +392,71 @@ class _MuscleSculptModalOverlayState extends State<_MuscleSculptModalOverlay> {
                     ],
                   ),
                 ),
+                // Quiet 2-mode pill toggle: Today | 72h Recovery
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: AnjaneyaColors.surface.withValues(alpha: 0.75),
+                      borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
+                      border: Border.all(color: AnjaneyaColors.hairline),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _SculptModeChip(
+                          label: 'Today',
+                          selected: !_showRecoveryMode,
+                          onTap: () =>
+                              setState(() => _showRecoveryMode = false),
+                        ),
+                        _SculptModeChip(
+                          label: '72h Recovery',
+                          selected: _showRecoveryMode,
+                          onTap: () => setState(() => _showRecoveryMode = true),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 const Spacer(),
                 SizedBox(
                   height: figureHeight,
                   width: double.infinity,
                   child: _ThreeJsSculptCanvas(
                     sets: widget.sets,
+                    recoveringActivations: _showRecoveryMode
+                        ? recovery.recoveringActivations
+                        : const {},
                     previewMode: false,
                   ),
                 ),
-                const Spacer(),
+                if (_showRecoveryMode)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AnjaneyaSpace.md),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: const [
+                        _RecoveryLegendDot(
+                          color: AnjaneyaColors.accent,
+                          label: 'Today',
+                        ),
+                        SizedBox(width: 16),
+                        _RecoveryLegendDot(
+                          color: Color(0xFFB86A38),
+                          label: 'Recovering (24–48h)',
+                        ),
+                        SizedBox(width: 16),
+                        _RecoveryLegendDot(
+                          color: Color(0xFF434754),
+                          label: 'Ready',
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  const Spacer(),
               ],
             ),
           ),
@@ -383,14 +466,83 @@ class _MuscleSculptModalOverlayState extends State<_MuscleSculptModalOverlay> {
   }
 }
 
+class _SculptModeChip extends StatelessWidget {
+  const _SculptModeChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? AnjaneyaColors.accentTint : Colors.transparent,
+          borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
+        ),
+        child: Text(
+          label,
+          style: AnjaneyaTypography.microLabel.copyWith(
+            fontSize: 10.5,
+            letterSpacing: 0.6,
+            color: selected
+                ? AnjaneyaColors.accent
+                : AnjaneyaColors.textMuted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RecoveryLegendDot extends StatelessWidget {
+  const _RecoveryLegendDot({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: AnjaneyaTypography.microLabel.copyWith(
+            fontSize: 9.5,
+            letterSpacing: 0.3,
+            color: AnjaneyaColors.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _ThreeJsSculptCanvas extends StatefulWidget {
   const _ThreeJsSculptCanvas({
     required this.sets,
     required this.previewMode,
+    this.recoveringActivations = const {},
   });
 
   final List<WorkoutSet> sets;
   final bool previewMode;
+  final Map<MuscleGroup, double> recoveringActivations;
 
   @override
   State<_ThreeJsSculptCanvas> createState() => _ThreeJsSculptCanvasState();
@@ -466,14 +618,29 @@ class _ThreeJsSculptCanvasState extends State<_ThreeJsSculptCanvas> {
     return jsonEncode(payload);
   }
 
+  String _recoveryJson() {
+    final payload = <String, double>{
+      for (final e in widget.recoveringActivations.entries)
+        if (e.key != MuscleGroup.neutral) e.key.name: e.value,
+    };
+    return jsonEncode(payload);
+  }
+
   void _pushActivations({bool force = false}) {
     final ctrl = _webController;
     if (ctrl == null || !_pageReady) return;
-    final json = _activationsJson();
-    if (!force && json == _lastActivationJson) return;
-    _lastActivationJson = json;
-    final escaped = jsonEncode(json);
-    unawaited(ctrl.runJavaScript('window.setMuscleActivations($escaped);'));
+    final todayJson = _activationsJson();
+    final recJson = _recoveryJson();
+    final combinedKey = '$todayJson|$recJson';
+    if (!force && combinedKey == _lastActivationJson) return;
+    _lastActivationJson = combinedKey;
+    final escapedToday = jsonEncode(todayJson);
+    final escapedRec = jsonEncode(recJson);
+    unawaited(
+      ctrl.runJavaScript(
+        'window.setMuscleRecovery($escapedToday, $escapedRec);',
+      ),
+    );
   }
 
   @override
