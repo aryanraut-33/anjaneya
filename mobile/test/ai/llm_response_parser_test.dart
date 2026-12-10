@@ -195,4 +195,22 @@ Sure, here is the JSON:
     expect(repairPrompt.contains('Lat Pulldown'), isFalse);
     expect(repairPrompt.endsWith('Out:'), isTrue);
   });
+
+  test('diet parser infers meal_slot from transcript and accepts macro aliases', () {
+    const rawJson = '''
+    {"items":[{"name":"Home Chapati","quantity":"2 pcs","calories":220,"protein":6.4}]}
+    ''';
+    final parsed = LlmResponseParser.parse(
+      rawJson,
+      rawText: 'lunch: 2 chapati',
+    );
+    expect(parsed.type, 'diet');
+    expect(parsed.mealSlot, 'lunch');
+    expect(parsed.items.length, 1);
+    expect(parsed.items.first.itemName, 'Home Chapati');
+    expect(parsed.items.first.kcal, 220);
+    expect(parsed.items.first.proteinG, 6.4);
+    expect(parsed.items.first.carbsG, 0);
+    expect(parsed.items.first.fatG, 0);
+  });
 }

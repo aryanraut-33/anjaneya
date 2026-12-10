@@ -14,12 +14,18 @@ class GeminiCloudLlmBackend implements LocalLlmBackend {
   GeminiCloudLlmBackend({
     required this.apiKeyProvider,
     this.modelId = 'gemini-3.1-flash-lite',
+    this.fallbackModelIds = const [
+      'gemini-3.1-flash-lite-preview',
+      'gemini-2.5-flash-lite',
+      'gemini-2.5-flash',
+    ],
     this.timeout = const Duration(seconds: 15),
     HttpClient? httpClient,
   }) : _httpClient = httpClient ?? HttpClient();
 
   final String Function() apiKeyProvider;
   final String modelId;
+  final List<String> fallbackModelIds;
   final Duration timeout;
   final HttpClient _httpClient;
 
@@ -35,16 +41,55 @@ class GeminiCloudLlmBackend implements LocalLlmBackend {
   }
 
   @override
-  Future<String> generateRaw(String prompt, {int maxOutputTokens = 320}) async {
+  Future<String> generateRaw(String prompt, {int maxOutputTokens = 600}) async {
     final apiKey = apiKeyProvider().trim();
     if (apiKey.isEmpty) {
       throw const LlmParseException(
-        'Cloud Meal Parsing is enabled, but no Gemini API key is configured in Settings.',
+        'Cloud Meal Parsing requires a Gemini API key in Settings.',
       );
     }
 
+    final effectiveMaxTokens = maxOutputTokens < 600 ? 600 : maxOutputTokens;
+    final candidatesToTry = <String>[
+      modelId,
+      for (final m in fallbackModelIds)
+        if (m != modelId) m,
+    ];
+
+    LlmParseException? lastNotFoundError;
+    for (final activeModel in candidatesToTry) {
+      final result = await _callModel(
+        model: activeModel,
+        apiKey: apiKey,
+        prompt: prompt,
+        maxOutputTokens: effectiveMaxTokens,
+      );
+      if (result.statusCode == 404) {
+        lastNotFoundError = LlmParseException(
+          'Gemini Cloud API error (404): ${result.errorMessage}',
+        );
+        continue;
+      }
+      if (result.statusCode < 200 || result.statusCode >= 300) {
+        throw LlmParseException(
+          'Gemini Cloud API error (${result.statusCode}): ${result.errorMessage}',
+        );
+      }
+      return result.text!;
+    }
+
+    throw lastNotFoundError ??
+        const LlmParseException('Gemini Cloud API error (404): Model not found.');
+  }
+
+  Future<({int statusCode, String? text, String? errorMessage})> _callModel({
+    required String model,
+    required String apiKey,
+    required String prompt,
+    required int maxOutputTokens,
+  }) async {
     final uri = Uri.parse(
-      'https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent',
     );
 
     final request = await _httpClient.postUrl(uri).timeout(timeout);
@@ -69,11 +114,14 @@ class GeminiCloudLlmBackend implements LocalLlmBackend {
     request.write(body);
 
     final response = await request.close().timeout(timeout);
-    final rawBody = await response.transform(utf8.decoder).join().timeout(timeout);
+    final rawBody =
+        await response.transform(utf8.decoder).join().timeout(timeout);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw LlmParseException(
-        'Gemini Cloud API error (${response.statusCode}): ${_extractErrorMessage(rawBody)}',
+      return (
+        statusCode: response.statusCode,
+        text: null,
+        errorMessage: _extractErrorMessage(rawBody),
       );
     }
 
@@ -94,16 +142,27 @@ class GeminiCloudLlmBackend implements LocalLlmBackend {
       throw const LlmParseException('Gemini API returned empty content parts');
     }
 
-    final text = parts
+    // Filter out internal reasoning parts (`thought: true`) emitted by Gemini 3.x
+    // thinking models so they never corrupt the JSON payload.
+    final nonThoughtParts = parts
         .whereType<Map>()
+        .where((p) => p['thought'] != true)
         .map((p) => p['text']?.toString() ?? '')
-        .join()
+        .where((s) => s.trim().isNotEmpty)
+        .toList();
+
+    final text = (nonThoughtParts.isNotEmpty
+            ? nonThoughtParts.join('\n')
+            : parts
+                .whereType<Map>()
+                .map((p) => p['text']?.toString() ?? '')
+                .join('\n'))
         .trim();
 
     if (text.isEmpty) {
       throw const LlmParseException('Gemini API returned empty text');
     }
-    return text;
+    return (statusCode: response.statusCode, text: text, errorMessage: null);
   }
 
   static String _extractErrorMessage(String rawBody) {

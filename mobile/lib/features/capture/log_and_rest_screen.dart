@@ -36,6 +36,29 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
   static const String _templateFallbackMessage =
       'Speech not logged properly. Follow the workout or diet log template.';
 
+  (String badge, String message) _resolveFailureFeedback(String? errorNote) {
+    final note = (errorNote ?? '').trim();
+    if (note.contains('Gemini API key')) {
+      return (
+        'KEY NEEDED',
+        'Add your Gemini API key in Settings to log custom meals.',
+      );
+    }
+    if (note.contains('Gemini Cloud API error')) {
+      final clean = note.replaceFirst('LlmParseException: ', '').trim();
+      return ('API ERROR', clean);
+    }
+    if (note.contains('SocketException') ||
+        note.contains('TimeoutException') ||
+        note.contains('Failed host lookup')) {
+      return (
+        'OFFLINE',
+        'No internet connection for Gemini meal parsing.',
+      );
+    }
+    return ('NOT LOGGED', _templateFallbackMessage);
+  }
+
   bool _isHoldingMic = false;
   bool _isBusy = false;
   int _holdElapsedSeconds = 0;
@@ -206,6 +229,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
         await controller.queue.processPending();
         final savedLog = await controller.db.getVoiceLogById(logId);
         final didLog = savedLog?.parseStatus == VoiceLogStatus.parsed;
+        final errorNote = savedLog?.errorNote;
 
         if (!didLog) {
           await controller.db.deleteVoiceLog(logId);
@@ -219,8 +243,9 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
             _stripBadge = 'LOGGED';
             _stripStatus = _StripStatus.logged;
           } else {
-            _lastTranscript = _templateFallbackMessage;
-            _stripBadge = 'NOT LOGGED';
+            final (badge, message) = _resolveFailureFeedback(errorNote);
+            _lastTranscript = message;
+            _stripBadge = badge;
             _stripStatus = _StripStatus.error;
           }
         });

@@ -148,7 +148,7 @@ class LlmResponseParser {
     var slot = (decoded['meal_slot'] as String?)?.trim().toLowerCase() ?? '';
     if (slot == 'snack') slot = 'snacks';
     if (!validSlots.contains(slot)) {
-      throw LlmParseException('Invalid meal_slot: "$slot"');
+      slot = _inferMealSlot(rawText);
     }
     final rawItems = decoded['items'];
     if (rawItems is! List || rawItems.isEmpty) {
@@ -161,14 +161,27 @@ class LlmResponseParser {
         throw const LlmParseException('Each diet item must be a JSON object');
       }
       final name =
-          ((entry['item_name'] ?? entry['name']) as String?)?.trim() ?? '';
+          ((entry['item_name'] ?? entry['name'] ?? entry['food']) as String?)
+                  ?.trim() ??
+              '';
       final qty =
-          ((entry['quantity_label'] ?? entry['quantity']) as String?)?.trim() ??
+          ((entry['quantity_label'] ?? entry['quantity'] ?? entry['serving'])
+                      as String?)
+                  ?.trim() ??
               '1 serving';
-      final kcal = _readNonNegativeNum(entry['kcal'], 'kcal');
-      final p = _readNonNegativeNum(entry['protein_g'], 'protein_g');
-      final c = _readNonNegativeNum(entry['carbs_g'], 'carbs_g');
-      final f = _readNonNegativeNum(entry['fat_g'], 'fat_g');
+      final kcal = _readNonNegativeNum(
+        entry['kcal'] ?? entry['calories'] ?? entry['energy_kcal'],
+        'kcal',
+      );
+      final p = _readOptionalNonNegativeNum(
+        entry['protein_g'] ?? entry['protein'],
+      );
+      final c = _readOptionalNonNegativeNum(
+        entry['carbs_g'] ?? entry['carbs'] ?? entry['carbohydrates_g'],
+      );
+      final f = _readOptionalNonNegativeNum(
+        entry['fat_g'] ?? entry['fat'] ?? entry['fats_g'],
+      );
       if (name.isEmpty) {
         throw const LlmParseException('Diet item_name cannot be empty');
       }
@@ -190,6 +203,21 @@ class LlmResponseParser {
       mealSlot: slot,
       items: parsedItems,
     );
+  }
+
+  static String _inferMealSlot(String rawText) {
+    final lower = rawText.toLowerCase();
+    if (RegExp(r'\bbreakfast\b').hasMatch(lower)) return 'breakfast';
+    if (RegExp(r'\blunch\b').hasMatch(lower)) return 'lunch';
+    if (RegExp(r'\bdinner\b').hasMatch(lower)) return 'dinner';
+    return 'snacks';
+  }
+
+  static double _readOptionalNonNegativeNum(Object? raw) {
+    if (raw == null) return 0.0;
+    final val = _parseFlexibleNum(raw)?.toDouble();
+    if (val == null || !val.isFinite || val < 0) return 0.0;
+    return val;
   }
 
   static num? _parseFlexibleNum(Object? raw) {
