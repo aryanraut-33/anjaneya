@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'anjaneya_tokens.dart';
-import 'tilt_sensor.dart';
 
 /// Subtle obsidian surface with a razor-thin hairline border.
 class AnjaneyaCard extends StatelessWidget {
@@ -55,58 +54,55 @@ class AnjaneyaHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GyroMetallicSheen(
-      borderRadius: AnjaneyaRadius.lg,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
-        child: Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: AnjaneyaColors.surface,
-            borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
-            border: Border.all(color: AnjaneyaColors.glassBorder, width: 0.8),
-          ),
-          child: Stack(
-            children: [
-              if (imageAsset != null)
-                Positioned.fill(
-                  child: ColorFiltered(
-                    colorFilter: const ColorFilter.matrix(<double>[
-                      0.22, 0.55, 0.08, 0, -10,
-                      0.20, 0.52, 0.08, 0, -12,
-                      0.18, 0.45, 0.08, 0, -16,
-                      0, 0, 0, 0.42, 0,
-                    ]),
-                    child: Image.asset(
-                      imageAsset!,
-                      fit: BoxFit.cover,
-                      alignment: Alignment.centerRight,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                  ),
-                ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: AnjaneyaColors.surface,
+          borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
+          border: Border.all(color: AnjaneyaColors.glassBorder, width: 0.8),
+        ),
+        child: Stack(
+          children: [
+            if (imageAsset != null)
               Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                      colors: [
-                        const Color(0xF00B0C10),
-                        const Color(0xCC0D0E12),
-                        const Color(0x8815120E),
-                      ],
-                      stops: const [0.0, 0.55, 1.0],
-                    ),
+                child: ColorFiltered(
+                  colorFilter: const ColorFilter.matrix(<double>[
+                    0.22, 0.55, 0.08, 0, -10,
+                    0.20, 0.52, 0.08, 0, -12,
+                    0.18, 0.45, 0.08, 0, -16,
+                    0, 0, 0, 0.42, 0,
+                  ]),
+                  child: Image.asset(
+                    imageAsset!,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.centerRight,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 ),
               ),
-              Padding(
-                padding: padding,
-                child: child,
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      const Color(0xF00B0C10),
+                      const Color(0xCC0D0E12),
+                      const Color(0x8815120E),
+                    ],
+                    stops: const [0.0, 0.55, 1.0],
+                  ),
+                ),
               ),
-            ],
-          ),
+            ),
+            Padding(
+              padding: padding,
+              child: child,
+            ),
+          ],
         ),
       ),
     );
