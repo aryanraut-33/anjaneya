@@ -8,6 +8,7 @@ import '../../core/theme/date_formatters.dart';
 import 'edit_workout_set_sheet.dart';
 import 'history_calendar_sheet.dart';
 import 'muscle_sculpt_3d.dart';
+import 'workout_intelligence.dart';
 
 /// Locked Figma `Anjaneya — Workouts` screen (`02-workouts.png`) with
 /// manual exercise/set logging alongside voice dictation.
@@ -60,17 +61,24 @@ class WorkoutsScreen extends StatelessWidget {
           ),
           Expanded(
             child: StreamBuilder<List<WorkoutSet>>(
-              stream: controller.db.watchWorkoutSetsInRange(
-                formatLoggedDate(weekStart),
-                formatLoggedDate(weekEnd),
-              ),
-              builder: (context, weekSnap) {
-                final weekSets = weekSnap.data ?? const <WorkoutSet>[];
+              stream: controller.db.watchAllWorkoutSets(),
+              builder: (context, allSnap) {
+                final allSets = allSnap.data ?? const <WorkoutSet>[];
+                final weekStartKey = formatLoggedDate(weekStart);
+                final weekEndKey = formatLoggedDate(weekEnd);
+                final weekSets = allSets
+                    .where(
+                      (s) =>
+                          s.loggedDate.compareTo(weekStartKey) >= 0 &&
+                          s.loggedDate.compareTo(weekEndKey) <= 0,
+                    )
+                    .toList(growable: false);
                 final activeDates = {for (final s in weekSets) s.loggedDate};
                 final daySets = weekSets
                     .where((s) => s.loggedDate == dateKey)
                     .toList(growable: false);
                 final summary = WorkoutDaySummary.fromSets(dateKey, daySets);
+                final prSetIds = StrengthAnalytics.findPrSetIds(allSets);
 
                 final grouped = <String, List<WorkoutSet>>{};
                 for (final set in daySets) {
@@ -201,6 +209,12 @@ class WorkoutsScreen extends StatelessWidget {
                   _ExerciseGroupSection(
                     exerciseName: entry.key,
                     sets: entry.value,
+                    prSetIds: prSetIds,
+                    ghostTarget: StrengthAnalytics.ghostTargetFor(
+                      exerciseName: entry.key,
+                      currentDateKey: dateKey,
+                      allSets: allSets,
+                    ),
                   ),
                   const SizedBox(height: AnjaneyaSpace.lg),
                 ],
@@ -209,7 +223,11 @@ class WorkoutsScreen extends StatelessWidget {
               Positioned(
                 right: AnjaneyaSpace.lg,
                 bottom: 20,
-                child: MuscleSculptFloatingButton(sets: daySets),
+                child: MuscleSculptFloatingButton(
+                  sets: daySets,
+                  allSets: allSets,
+                  referenceDate: selectedDate,
+                ),
               ),
             ],
           );
@@ -257,10 +275,14 @@ class _ExerciseGroupSection extends StatelessWidget {
   const _ExerciseGroupSection({
     required this.exerciseName,
     required this.sets,
+    required this.prSetIds,
+    this.ghostTarget,
   });
 
   final String exerciseName;
   final List<WorkoutSet> sets;
+  final Set<int> prSetIds;
+  final GhostSetTarget? ghostTarget;
 
   @override
   Widget build(BuildContext context) {
@@ -304,6 +326,17 @@ class _ExerciseGroupSection extends StatelessWidget {
             ),
           ],
         ),
+        if (ghostTarget != null) ...[
+          const SizedBox(height: 3),
+          Text(
+            ghostTarget!.whisperText,
+            style: AnjaneyaTypography.bodyMuted.copyWith(
+              fontSize: 11.5,
+              color: AnjaneyaColors.textMuted,
+              fontFeatures: AnjaneyaTypography.tabular,
+            ),
+          ),
+        ],
         const SizedBox(height: 4),
         for (var i = 0; i < sets.length; i++) ...[
           InkWell(
@@ -324,6 +357,30 @@ class _ExerciseGroupSection extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (prSetIds.contains(sets[i].id)) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AnjaneyaColors.accentTint,
+                        borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
+                        border: Border.all(
+                          color: AnjaneyaColors.accent.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Text(
+                        'PR',
+                        style: AnjaneyaTypography.microLabel.copyWith(
+                          fontSize: 9.5,
+                          letterSpacing: 0.8,
+                          color: AnjaneyaColors.accent,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   const Icon(
                     Icons.chevron_right,
                     size: 17,

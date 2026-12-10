@@ -11,6 +11,7 @@ import '../../core/theme/date_formatters.dart';
 import '../../stt/ptt_audio_recorder.dart';
 import '../queue/extraction_queue_service.dart';
 import '../timer/rest_timer_controller.dart';
+import '../workouts/workout_intelligence.dart';
 
 enum _StripStatus {
   idle,
@@ -232,17 +233,34 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
         final didLog = savedLog?.parseStatus == VoiceLogStatus.parsed;
         final errorNote = savedLog?.errorNote;
 
+        PrAchievement? prHit;
         if (!didLog) {
           await controller.db.deleteVoiceLog(logId);
+        } else {
+          final allSets = await controller.db.watchAllWorkoutSets().first;
+          final justLogged =
+              allSets.where((s) => s.logId == logId).firstOrNull;
+          if (justLogged != null) {
+            prHit = StrengthAnalytics.checkNewPr(
+              candidate: justLogged,
+              allSets: allSets,
+            );
+          }
         }
 
         if (!mounted) return;
         setState(() {
           _isBusy = false;
           if (didLog) {
-            _lastTranscript = '"$transcript"';
-            _stripBadge = 'LOGGED';
-            _stripStatus = _StripStatus.logged;
+            if (prHit != null) {
+              _lastTranscript = '${prHit.shortBanner} · "$transcript"';
+              _stripBadge = 'NEW PR';
+              _stripStatus = _StripStatus.logged;
+            } else {
+              _lastTranscript = '"$transcript"';
+              _stripBadge = 'LOGGED';
+              _stripStatus = _StripStatus.logged;
+            }
           } else {
             final (badge, message) = _resolveFailureFeedback(errorNote);
             _lastTranscript = message;
