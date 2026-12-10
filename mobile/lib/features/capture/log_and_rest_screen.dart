@@ -46,7 +46,9 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
     if (!_prewarmStarted) {
       _prewarmStarted = true;
       final controller = AppScope.of(context);
-      if (controller.hasSttModelDir && !controller.isSttReady) {
+      if (!controller.hasCloudSttKey &&
+          controller.hasSttModelDir &&
+          !controller.isSttReady) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           unawaited(controller.ensureSttReady());
@@ -147,8 +149,8 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
         setState(() {
           _isTranscribing = false;
           _lastTranscript = controller.sttError ??
-              'Whisper Base EN model not found. Configure path in Settings.';
-          _stripBadge = 'MODEL MISSING';
+              'Add a Sarvam AI or Groq API key in Settings (or install offline Whisper).';
+          _stripBadge = 'STT NOT READY';
           _stripIsError = true;
         });
         return;
@@ -412,7 +414,7 @@ class _LogAndRestScreenState extends State<LogAndRestScreen> {
                           _isHoldingMic
                               ? 'LISTENING · ${AnjaneyaFormatters.mmSs(_holdElapsedSeconds)} / 00:30'
                               : _isTranscribing
-                                  ? 'TRANSCRIBING OFFLINE (WHISPER BASE)...'
+                                  ? 'TRANSCRIBING (${controller.activeSttEngineLabel.toUpperCase()})...'
                                   : 'HOLD TO DICTATE SET OR MEAL',
                           style: AnjaneyaTypography.microLabel.copyWith(
                             color: _isHoldingMic
@@ -473,9 +475,11 @@ class _CaptureHeader extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Flexible(
+                  Flexible(
                     child: Text(
-                      'OFFLINE · ON-DEVICE',
+                      controller.hasCloudSttKey
+                          ? '${controller.activeSttEngineLabel.toUpperCase()} · BYOK'
+                          : 'OFFLINE · ON-DEVICE',
                       style: AnjaneyaTypography.microLabel,
                       overflow: TextOverflow.ellipsis,
                     ),

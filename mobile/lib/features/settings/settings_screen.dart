@@ -20,25 +20,26 @@ class SettingsScreen extends StatelessWidget {
     return '${trimmed.substring(0, 4)}••••${trimmed.substring(trimmed.length - 4)}';
   }
 
-  Future<void> _editCloudApiKeyDialog(BuildContext context) async {
-    final controller = AppScope.of(context);
-    final textCtrl = TextEditingController(text: controller.cloudApiKey);
+  Future<void> _editApiKeyDialog(
+    BuildContext context, {
+    required String title,
+    required String description,
+    required String hintText,
+    required String currentValue,
+    required Future<void> Function(String next) onSave,
+  }) async {
+    final textCtrl = TextEditingController(text: currentValue);
+    final hasKey = currentValue.trim().isNotEmpty;
     final saved = await showDialog<String>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: AnjaneyaColors.surfaceElevated,
-        title: const Text(
-          'Gemini API Key (BYOK)',
-          style: AnjaneyaTypography.sectionTitle,
-        ),
+        title: Text(title, style: AnjaneyaTypography.sectionTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Stored locally on this phone only. Used strictly for complex / non-staple meals via Gemini 3.1 Flash-Lite.',
-              style: AnjaneyaTypography.bodyMuted,
-            ),
+            Text(description, style: AnjaneyaTypography.bodyMuted),
             const SizedBox(height: AnjaneyaSpace.md),
             TextField(
               controller: textCtrl,
@@ -47,14 +48,12 @@ class SettingsScreen extends StatelessWidget {
               enableSuggestions: false,
               autocorrect: false,
               style: AnjaneyaTypography.body,
-              decoration: const InputDecoration(
-                hintText: 'Paste your Google AI Studio key',
-              ),
+              decoration: InputDecoration(hintText: hintText),
             ),
           ],
         ),
         actions: [
-          if (controller.hasCloudApiKey)
+          if (hasKey)
             TextButton(
               onPressed: () => Navigator.of(dialogCtx).pop(''),
               child: const Text(
@@ -84,7 +83,7 @@ class SettingsScreen extends StatelessWidget {
     );
     textCtrl.dispose();
     if (saved != null) {
-      await controller.setCloudApiKey(saved);
+      await onSave(saved);
     }
   }
 
@@ -241,20 +240,36 @@ class SettingsScreen extends StatelessWidget {
             // Section 2: Voice & Meal Engines
             const _SectionLabel('VOICE & MEAL ENGINES'),
             _ActionRow(
-              title: 'Speech Recognition',
-              subtitle: 'Whisper Base EN (int8) · Workouts parse offline',
-              trailing: controller.isSttReady
-                  ? 'Loaded'
-                  : controller.isSttLoading
-                      ? 'Loading...'
-                      : controller.hasSttModelDir
-                          ? 'Preload'
-                          : 'Missing',
-              accentTrailing: controller.hasSttModelDir,
-              dangerTrailing: !controller.hasSttModelDir,
-              onTap: controller.isSttLoading
-                  ? null
-                  : () => controller.ensureSttReady(),
+              title: 'Sarvam AI Key (Primary STT)',
+              subtitle: 'Saaras v4 · Primary speech recognition',
+              trailing: _maskApiKey(controller.sarvamApiKey),
+              accentTrailing: controller.hasSarvamApiKey,
+              dangerTrailing: !controller.hasCloudSttKey,
+              onTap: () => _editApiKeyDialog(
+                context,
+                title: 'Sarvam AI API Key (BYOK)',
+                description:
+                    'Stored locally on this phone only. Used as primary speech-to-text via Sarvam Saaras v4.',
+                hintText: 'Paste your Sarvam AI subscription key',
+                currentValue: controller.sarvamApiKey,
+                onSave: controller.setSarvamApiKey,
+              ),
+            ),
+            const _Hairline(),
+            _ActionRow(
+              title: 'Groq Key (Fallback STT)',
+              subtitle: 'Whisper Large v3 Turbo · Automatic fallback',
+              trailing: _maskApiKey(controller.groqApiKey),
+              accentTrailing: controller.hasGroqApiKey,
+              onTap: () => _editApiKeyDialog(
+                context,
+                title: 'Groq API Key (BYOK)',
+                description:
+                    'Stored locally on this phone only. Used automatically if Sarvam AI is unavailable.',
+                hintText: 'Paste your Groq API key (gsk_...)',
+                currentValue: controller.groqApiKey,
+                onSave: controller.setGroqApiKey,
+              ),
             ),
             const _Hairline(),
             _ActionRow(
@@ -263,7 +278,29 @@ class SettingsScreen extends StatelessWidget {
               trailing: _maskApiKey(controller.cloudApiKey),
               accentTrailing: controller.hasCloudApiKey,
               dangerTrailing: !controller.hasCloudApiKey,
-              onTap: () => _editCloudApiKeyDialog(context),
+              onTap: () => _editApiKeyDialog(
+                context,
+                title: 'Gemini API Key (BYOK)',
+                description:
+                    'Stored locally on this phone only. Used strictly for complex / non-staple meals via Gemini 3.1 Flash-Lite.',
+                hintText: 'Paste your Google AI Studio key',
+                currentValue: controller.cloudApiKey,
+                onSave: controller.setCloudApiKey,
+              ),
+            ),
+            const _Hairline(),
+            _ActionRow(
+              title: 'Offline Whisper Fallback',
+              subtitle: 'Whisper Base EN (int8) · No-signal backup',
+              trailing: controller.hasSttModelDir
+                  ? (controller.isSttLoading ? 'Loading...' : 'Installed')
+                  : 'Not installed',
+              accentTrailing: controller.hasSttModelDir,
+              dangerTrailing:
+                  !controller.hasCloudSttKey && !controller.hasSttModelDir,
+              onTap: controller.isSttLoading || !controller.hasSttModelDir
+                  ? null
+                  : () => controller.ensureSttReady(),
             ),
 
             const SizedBox(height: AnjaneyaSpace.xl),

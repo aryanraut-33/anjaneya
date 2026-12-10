@@ -9,6 +9,7 @@ import '../../ai/gemma_engine_service.dart';
 import '../../features/queue/extraction_queue_service.dart';
 import '../../features/timer/android_rest_alert_sink.dart';
 import '../../features/timer/rest_timer_controller.dart';
+import '../../stt/cloud_stt_service.dart';
 import '../../stt/local_stt_service.dart';
 import '../../stt/ptt_audio_recorder.dart';
 import '../../stt/sherpa_onnx_stt_service.dart';
@@ -44,8 +45,9 @@ class NutritionTargets {
 }
 
 /// Top-level application coordinator owning the local SQLite database,
-/// offline Whisper Base EN STT service, deterministic workout/staple fast-path,
-/// BYOK Gemini 3.1 Flash-Lite meal extraction queue, and rest timer engine.
+/// Sarvam AI Saaras primary + Groq Whisper v3 Turbo fallback (+ offline Whisper)
+/// STT service, deterministic workout/staple fast-path, BYOK Gemini 3.1
+/// Flash-Lite meal extraction queue, and rest timer engine.
 class AppController extends ChangeNotifier {
   AppController({
     AppDatabase? database,
@@ -56,9 +58,20 @@ class AppController extends ChangeNotifier {
     DateTime? initialDate,
     this.autoDiscoverModels = true,
   })  : db = database ?? AppDatabase.defaults(),
-        sttService = sttService ?? SherpaOnnxSttService(),
         pttRecorder = pttRecorder ?? PttAudioRecorder(),
         _selectedDate = _stripTime(initialDate ?? DateTime.now()) {
+    this.sttService = sttService ??
+        CloudFallbackSttService(
+          primary: SarvamSttClient(apiKeyProvider: () => _sarvamApiKey),
+          fallback: GroqSttClient(apiKeyProvider: () => _groqApiKey),
+          offlineFallback: SherpaOnnxSttService(),
+          offlineConfigProvider: () => SttModelConfig(
+            kind: SttModelKind.whisper,
+            modelDir: _sttModelDir,
+            numThreads: 2,
+            whisperLanguage: 'en',
+          ),
+        );
     final sink = restAlertSink ?? AndroidRestAlertSink();
     restTimer = RestTimerController(alertSink: sink, database: db);
     _llmBackend = llmBackend ??
@@ -75,6 +88,8 @@ class AppController extends ChangeNotifier {
   }
 
   static const String _prefSttDir = 'offline_stt_model_dir';
+  static const String _prefSarvamApiKey = 'cloud_sarvam_api_key';
+  static const String _prefGroqApiKey = 'cloud_groq_api_key';
   static const String _prefCloudApiKey = 'cloud_gemini_api_key';
   static const String _prefTimerSound = 'rest_timer_sound_enabled';
   static const String _prefTargetKcal = 'target_kcal';
@@ -83,7 +98,7 @@ class AppController extends ChangeNotifier {
   static const String _prefTargetFat = 'target_fat_g';
 
   final AppDatabase db;
-  final LocalSttService sttService;
+  late final LocalSttService sttService;
   final PttAudioRecorder pttRecorder;
   final bool autoDiscoverModels;
 
@@ -95,6 +110,8 @@ class AppController extends ChangeNotifier {
   DateTime _selectedDate;
   int _activeTabIndex = 0;
   bool _initialized = false;
+  String _sarvamApiKey = '';
+  String _groqApiKey = '';
   String _cloudApiKey = '';
   bool _sttLoading = false;
   String? _sttError;
@@ -105,6 +122,17 @@ class AppController extends ChangeNotifier {
   String get selectedDateKey => formatLoggedDate(_selectedDate);
   int get activeTabIndex => _activeTabIndex;
   bool get isInitialized => _initialized;
+  String get sarvamApiKey => _sarvamApiKey;
+  bool get hasSarvamApiKey => _sarvamApiKey.trim().isNotEmpty;
+  String get groqApiKey => _groqApiKey;
+  bool get hasGroqApiKey => _groqApiKey.trim().isNotEmpty;
+  bool get hasCloudSttKey => hasSarvamApiKey || hasGroqApiKey;
+  String get activeSttEngineLabel {
+    if (hasSarvamApiKey) return 'Sarvam Saaras v4';
+    if (hasGroqApiKey) return 'Groq Whisper v3 Turbo';
+    return 'Whisper Base EN';
+  }
+
   String get cloudApiKey => _cloudApiKey;
   bool get hasCloudApiKey => _cloudApiKey.trim().isNotEmpty;
   bool get isSttLoading => _sttLoading;
@@ -136,6 +164,16 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _loadPreferences() async {
+    final savedSarvam = await db.getPreference(_prefSarvamApiKey);
+    if (savedSarvam != null) {
+      _sarvamApiKey = savedSarvam.trim();
+    }
+
+    final savedGroq = await db.getPreference(_prefGroqApiKey);
+    if (savedGroq != null) {
+      _groqApiKey = savedGroq.trim();
+    }
+
     final savedKey = await db.getPreference(_prefCloudApiKey);
     if (savedKey != null) {
       _cloudApiKey = savedKey.trim();
@@ -200,6 +238,26 @@ class AppController extends ChangeNotifier {
     await db.setPreference(_prefSttDir, _sttModelDir);
     await sttService.dispose();
     _sttError = null;
+    notifyListeners();
+  }
+
+  Future<void> setSarvamApiKey(String key) async {
+    _sarvamApiKey = key.trim();
+    if (_sarvamApiKey.isEmpty) {
+      await db.deletePreference(_prefSarvamApiKey);
+    } else {
+      await db.setPreference(_prefSarvamApiKey, _sarvamApiKey);
+    }
+    notifyListeners();
+  }
+
+  Future<void> setGroqApiKey(String key) async {
+    _groqApiKey = key.trim();
+    if (_groqApiKey.isEmpty) {
+      await db.deletePreference(_prefGroqApiKey);
+    } else {
+      await db.setPreference(_prefGroqApiKey, _groqApiKey);
+    }
     notifyListeners();
   }
 
