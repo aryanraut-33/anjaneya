@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../database/app_database.dart' show formatLoggedDate;
 import 'anjaneya_tokens.dart';
+import 'date_formatters.dart';
 
 /// Subtle obsidian surface with a razor-thin hairline border.
 class AnjaneyaCard extends StatelessWidget {
@@ -573,6 +575,151 @@ class AnjaneyaSecondaryPillButton extends StatelessWidget {
         ),
       ),
       child: Text(label),
+    );
+  }
+}
+
+/// Compact `< Dec 10 v >` date stepper shared by Workouts and Meals & Macros.
+class AnjaneyaDateStepper extends StatelessWidget {
+  const AnjaneyaDateStepper({
+    super.key,
+    required this.date,
+    required this.onPrevious,
+    required this.onNext,
+    required this.onPickDate,
+  });
+
+  final DateTime date;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+  final VoidCallback onPickDate;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: 'Previous day',
+          visualDensity: VisualDensity.compact,
+          onPressed: onPrevious,
+          icon: const Icon(
+            Icons.chevron_left,
+            size: 19,
+            color: AnjaneyaColors.textSecondary,
+          ),
+        ),
+        InkWell(
+          onTap: onPickDate,
+          borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  AnjaneyaFormatters.shortMonthDay(date),
+                  style: AnjaneyaTypography.body.copyWith(
+                    fontWeight: FontWeight.w500,
+                    fontSize: 13.5,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                const Icon(
+                  Icons.keyboard_arrow_down,
+                  size: 15,
+                  color: AnjaneyaColors.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Next day',
+          visualDensity: VisualDensity.compact,
+          onPressed: onNext,
+          icon: const Icon(
+            Icons.chevron_right,
+            size: 19,
+            color: AnjaneyaColors.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Interactive 7-day calendar strip (`M T W T F S S`) with gold activity dots.
+class AnjaneyaWeekStrip extends StatelessWidget {
+  const AnjaneyaWeekStrip({
+    super.key,
+    required this.weekStart,
+    required this.selectedDateKey,
+    required this.activeDates,
+    required this.onSelectDate,
+  });
+
+  final DateTime weekStart;
+  final String selectedDateKey;
+  final Set<String> activeDates;
+  final ValueChanged<DateTime> onSelectDate;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < 7; i++)
+          Expanded(
+            child: Builder(
+              builder: (context) {
+                final day = weekStart.add(Duration(days: i));
+                final key = formatLoggedDate(day);
+                final isSelected = key == selectedDateKey;
+                final hasActivity = activeDates.contains(key);
+                return InkWell(
+                  borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
+                  onTap: () => onSelectDate(day),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(
+                      children: [
+                        Text(
+                          AnjaneyaFormatters.weekdayInitial(day.weekday),
+                          style: AnjaneyaTypography.microLabel.copyWith(
+                            color: isSelected
+                                ? AnjaneyaColors.accent
+                                : AnjaneyaColors.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${day.day}',
+                          style: AnjaneyaTypography.metricValue.copyWith(
+                            fontSize: 13.5,
+                            color: isSelected
+                                ? AnjaneyaColors.accent
+                                : AnjaneyaColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          width: 4,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: hasActivity
+                                ? AnjaneyaColors.accent
+                                : Colors.transparent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
     );
   }
 }
