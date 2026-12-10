@@ -169,12 +169,7 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
   Future<void> _openLogAndRest(BuildContext context) async {
     final controller = AppScope.of(context);
     final result = await Navigator.of(context).push<String?>(
-      _liquidRoute(
-        AppScope(
-          controller: controller,
-          child: const LogAndRestScreen(),
-        ),
-      ),
+      _liquidRoute(const LogAndRestScreen()),
     );
     if (result == 'home' && mounted) {
       _selectTab(controller, 0);
@@ -185,13 +180,9 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
     BuildContext context, {
     bool promptApiKeySetup = false,
   }) {
-    final controller = AppScope.of(context);
     Navigator.of(context).push(
       _liquidRoute(
-        AppScope(
-          controller: controller,
-          child: SettingsScreen(promptApiKeySetup: promptApiKeySetup),
-        ),
+        SettingsScreen(promptApiKeySetup: promptApiKeySetup),
       ),
     );
   }
@@ -200,11 +191,8 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
     final controller = AppScope.of(context);
     Navigator.of(context).push(
       _liquidRoute(
-        AppScope(
-          controller: controller,
-          child: ProfileScreen(
-            onReplayWalkthrough: () => controller.restartWalkthrough(),
-          ),
+        ProfileScreen(
+          onReplayWalkthrough: () => controller.restartWalkthrough(),
         ),
       ),
     );

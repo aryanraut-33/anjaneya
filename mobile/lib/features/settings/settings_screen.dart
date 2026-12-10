@@ -254,91 +254,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required _ApiKeyGuide guide,
     required Future<void> Function(String next) onSave,
   }) async {
-    final textCtrl = TextEditingController(text: currentValue);
-    final hasKey = currentValue.trim().isNotEmpty;
     final saved = await showDialog<String>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: AnjaneyaColors.surfaceElevated,
-        title: Text(title, style: AnjaneyaTypography.sectionTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(description, style: AnjaneyaTypography.bodyMuted),
-            const SizedBox(height: AnjaneyaSpace.md),
-            TextField(
-              controller: textCtrl,
-              autofocus: true,
-              obscureText: true,
-              enableSuggestions: false,
-              autocorrect: false,
-              style: AnjaneyaTypography.body,
-              decoration: InputDecoration(hintText: hintText),
-            ),
-            const SizedBox(height: AnjaneyaSpace.sm),
-            InkWell(
-              borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
-              onTap: () => _showApiKeyGuideDialog(
-                dialogCtx,
-                guides: [guide],
-                title: '${guide.provider} Setup',
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.open_in_new_rounded,
-                      size: 13,
-                      color: AnjaneyaColors.accent,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'How to get this key (${guide.displayUrl})',
-                      style: AnjaneyaTypography.bodyMuted.copyWith(
-                        fontSize: 12,
-                        color: AnjaneyaColors.accent,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+      builder: (dialogCtx) => _ApiKeyEditDialog(
+        title: title,
+        description: description,
+        hintText: hintText,
+        initialValue: currentValue,
+        guide: guide,
+        onOpenGuide: () => _showApiKeyGuideDialog(
+          dialogCtx,
+          guides: [guide],
+          title: '${guide.provider} Setup',
         ),
-        actions: [
-          if (hasKey)
-            TextButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(''),
-              child: const Text(
-                'Clear',
-                style: TextStyle(color: AnjaneyaColors.danger),
-              ),
-            ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: AnjaneyaColors.textMuted),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(textCtrl.text.trim()),
-            child: const Text(
-              'Save',
-              style: TextStyle(
-                color: AnjaneyaColors.accent,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
       ),
     );
-    textCtrl.dispose();
-    if (saved != null) {
+    if (saved != null && mounted) {
       await onSave(saved);
     }
   }
@@ -783,6 +714,122 @@ class _GuideBlock extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ApiKeyEditDialog extends StatefulWidget {
+  const _ApiKeyEditDialog({
+    required this.title,
+    required this.description,
+    required this.hintText,
+    required this.initialValue,
+    required this.guide,
+    required this.onOpenGuide,
+  });
+
+  final String title;
+  final String description;
+  final String hintText;
+  final String initialValue;
+  final _ApiKeyGuide guide;
+  final VoidCallback onOpenGuide;
+
+  @override
+  State<_ApiKeyEditDialog> createState() => _ApiKeyEditDialogState();
+}
+
+class _ApiKeyEditDialogState extends State<_ApiKeyEditDialog> {
+  late final TextEditingController _textCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _textCtrl = TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void dispose() {
+    _textCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasKey = widget.initialValue.trim().isNotEmpty;
+    return AlertDialog(
+      backgroundColor: AnjaneyaColors.surfaceElevated,
+      title: Text(widget.title, style: AnjaneyaTypography.sectionTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.description, style: AnjaneyaTypography.bodyMuted),
+          const SizedBox(height: AnjaneyaSpace.md),
+          TextField(
+            controller: _textCtrl,
+            autofocus: true,
+            obscureText: true,
+            enableSuggestions: false,
+            autocorrect: false,
+            style: AnjaneyaTypography.body,
+            decoration: InputDecoration(hintText: widget.hintText),
+          ),
+          const SizedBox(height: AnjaneyaSpace.sm),
+          InkWell(
+            borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
+            onTap: widget.onOpenGuide,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.open_in_new_rounded,
+                    size: 13,
+                    color: AnjaneyaColors.accent,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'How to get this key (${widget.guide.displayUrl})',
+                    style: AnjaneyaTypography.bodyMuted.copyWith(
+                      fontSize: 12,
+                      color: AnjaneyaColors.accent,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        if (hasKey)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(''),
+            child: const Text(
+              'Clear',
+              style: TextStyle(color: AnjaneyaColors.danger),
+            ),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(
+            'Cancel',
+            style: TextStyle(color: AnjaneyaColors.textMuted),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_textCtrl.text.trim()),
+          child: const Text(
+            'Save',
+            style: TextStyle(
+              color: AnjaneyaColors.accent,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
       ],
     );
