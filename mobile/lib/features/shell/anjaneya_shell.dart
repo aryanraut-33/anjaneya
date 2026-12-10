@@ -207,7 +207,6 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
                   ),
                   onPageChanged: (index) {
                     if (!_isAnimatingTab) {
-                      unawaited(HapticFeedback.selectionClick());
                       controller.setActiveTab(index);
                     }
                   },
