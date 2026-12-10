@@ -7,6 +7,7 @@ import '../../core/theme/anjaneya_widgets.dart';
 import '../../core/theme/date_formatters.dart';
 import 'edit_workout_set_sheet.dart';
 import 'history_calendar_sheet.dart';
+import 'muscle_sculpt_3d.dart';
 
 /// Locked Figma `Anjaneya — Workouts` screen (`02-workouts.png`) with
 /// manual exercise/set logging alongside voice dictation.
@@ -159,6 +160,8 @@ class WorkoutsScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: AnjaneyaSpace.md),
+              MuscleSculpt3dCard(sets: daySets),
               const SizedBox(height: AnjaneyaSpace.xl),
               if (grouped.isEmpty)
                 Column(
