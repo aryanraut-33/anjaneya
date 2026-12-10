@@ -103,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   AnjaneyaSpace.lg,
                   AnjaneyaSpace.sm,
                   AnjaneyaSpace.lg,
-                  124,
+                  AnjaneyaSpace.xl,
                 ),
                 children: [
                   _HomeHeader(
@@ -210,27 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _deriveSessionTitle(List<WorkoutSet> sets) {
-    if (sets.isEmpty) return "TODAY'S SESSION";
-    final names = sets.map((s) => s.exerciseName.toLowerCase()).join(' ');
-    if (names.contains('squat') ||
-        names.contains('leg') ||
-        names.contains('calf') ||
-        names.contains('lunge')) {
-      return 'LOWER BODY DAY';
-    }
-    if (names.contains('pulldown') ||
-        names.contains('row') ||
-        names.contains('pull up') ||
-        names.contains('deadlift')) {
-      return 'UPPER PULL DAY';
-    }
-    if (names.contains('bench') ||
-        names.contains('press') ||
-        names.contains('tricep') ||
-        names.contains('lateral')) {
-      return 'UPPER PUSH DAY';
-    }
-    return 'TRAINING SESSION';
+    return "TODAY'S WORKOUT";
   }
 }
 

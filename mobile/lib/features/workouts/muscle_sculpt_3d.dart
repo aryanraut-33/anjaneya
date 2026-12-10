@@ -236,8 +236,8 @@ class MuscleSculptFloatingButton extends StatelessWidget {
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
             child: Container(
-              width: 62,
-              height: 62,
+              width: 72,
+              height: 72,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: AnjaneyaColors.dockSurface,

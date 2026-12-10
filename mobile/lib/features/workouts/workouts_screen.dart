@@ -56,7 +56,7 @@ class WorkoutsScreen extends StatelessWidget {
                   AnjaneyaSpace.lg,
                   AnjaneyaSpace.sm,
                   AnjaneyaSpace.lg,
-                  124,
+                  96,
                 ),
                 children: [
               Row(
@@ -92,9 +92,7 @@ class WorkoutsScreen extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            daySets.isEmpty
-                                ? 'REST DAY'
-                                : _sessionHeading(daySets),
+                            daySets.isEmpty ? 'REST DAY' : "TODAY'S WORKOUT",
                             style: AnjaneyaTypography.heroTitle,
                           ),
                         ),
@@ -200,7 +198,7 @@ class WorkoutsScreen extends StatelessWidget {
               ),
               Positioned(
                 right: AnjaneyaSpace.lg,
-                bottom: 108,
+                bottom: 20,
                 child: MuscleSculptFloatingButton(sets: daySets),
               ),
             ],
@@ -208,24 +206,6 @@ class WorkoutsScreen extends StatelessWidget {
         },
       ),
     );
-  }
-
-  String _sessionHeading(List<WorkoutSet> sets) {
-    final names = sets.map((s) => s.exerciseName.toLowerCase()).join(' ');
-    if (names.contains('squat') || names.contains('leg')) {
-      return 'LOWER BODY DAY';
-    }
-    if (names.contains('pulldown') ||
-        names.contains('row') ||
-        names.contains('deadlift')) {
-      return 'UPPER PULL DAY';
-    }
-    if (names.contains('bench') ||
-        names.contains('press') ||
-        names.contains('tricep')) {
-      return 'UPPER PUSH DAY';
-    }
-    return 'TRAINING SESSION';
   }
 }
 
