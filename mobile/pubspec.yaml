@@ -43,6 +43,7 @@ dependencies:
   record: ^6.1.2
   sherpa_onnx: ^1.12.23
   uuid: ^4.5.1
+  webview_flutter: ^4.10.0
 
 dev_dependencies:
   flutter_test:
@@ -71,6 +72,8 @@ flutter:
   assets:
     - assets/corpus/benchmark_20_phrases.json
     - assets/images/
+    - assets/models/
+    - assets/three/
 
   fonts:
     - family: PlusJakartaSans
