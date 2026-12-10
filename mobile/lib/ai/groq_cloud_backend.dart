@@ -63,7 +63,12 @@ class GroqCloudLlmBackend implements LocalLlmBackend {
         prompt: prompt,
         maxOutputTokens: effectiveMaxTokens,
       );
-      if (result.statusCode == 404 || result.statusCode == 429) {
+      if (result.statusCode == 404 ||
+          result.statusCode == 429 ||
+          result.statusCode == 500 ||
+          result.statusCode == 502 ||
+          result.statusCode == 503 ||
+          result.statusCode == 504) {
         lastError = LlmParseException(
           'Groq Cloud API error (${result.statusCode}): ${result.errorMessage}',
         );

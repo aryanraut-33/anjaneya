@@ -56,7 +56,7 @@ class GeminiCloudLlmBackend implements LocalLlmBackend {
         if (m != modelId) m,
     ];
 
-    LlmParseException? lastNotFoundError;
+    LlmParseException? lastTransientError;
     for (final activeModel in candidatesToTry) {
       final result = await _callModel(
         model: activeModel,
@@ -64,9 +64,14 @@ class GeminiCloudLlmBackend implements LocalLlmBackend {
         prompt: prompt,
         maxOutputTokens: effectiveMaxTokens,
       );
-      if (result.statusCode == 404) {
-        lastNotFoundError = LlmParseException(
-          'Gemini Cloud API error (404): ${result.errorMessage}',
+      if (result.statusCode == 404 ||
+          result.statusCode == 429 ||
+          result.statusCode == 500 ||
+          result.statusCode == 502 ||
+          result.statusCode == 503 ||
+          result.statusCode == 504) {
+        lastTransientError = LlmParseException(
+          'Gemini Cloud API error (${result.statusCode}): ${result.errorMessage}',
         );
         continue;
       }
@@ -78,8 +83,10 @@ class GeminiCloudLlmBackend implements LocalLlmBackend {
       return result.text!;
     }
 
-    throw lastNotFoundError ??
-        const LlmParseException('Gemini Cloud API error (404): Model not found.');
+    throw lastTransientError ??
+        const LlmParseException(
+          'Gemini Cloud API is temporarily busy. Please try again.',
+        );
   }
 
   Future<({int statusCode, String? text, String? errorMessage})> _callModel({
