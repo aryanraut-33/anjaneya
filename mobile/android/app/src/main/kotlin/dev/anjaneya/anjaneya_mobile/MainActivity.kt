@@ -6,6 +6,7 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.media.ToneGenerator
+import android.net.Uri
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -41,17 +42,28 @@ class MainActivity : FlutterActivity() {
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, shareChannelName)
             .setMethodCallHandler { call, result ->
-                if (call.method == "shareImage") {
-                    val path = call.argument<String>("path")
-                    val text = call.argument<String>("text") ?: "Trained with Anjaneya"
-                    if (path.isNullOrBlank()) {
-                        result.error("INVALID_PATH", "Image path missing", null)
-                    } else {
-                        shareImageFile(path, text)
-                        result.success(true)
+                when (call.method) {
+                    "shareImage" -> {
+                        val path = call.argument<String>("path")
+                        val text = call.argument<String>("text") ?: "Trained with Anjaneya"
+                        if (path.isNullOrBlank()) {
+                            result.error("INVALID_PATH", "Image path missing", null)
+                        } else {
+                            shareImageFile(path, text)
+                            result.success(true)
+                        }
                     }
-                } else {
-                    result.notImplemented()
+                    "openUrl" -> {
+                        val url = call.argument<String>("url")
+                        if (url.isNullOrBlank()) {
+                            result.error("INVALID_URL", "URL missing", null)
+                        } else {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                            startActivity(intent)
+                            result.success(true)
+                        }
+                    }
+                    else -> result.notImplemented()
                 }
             }
     }

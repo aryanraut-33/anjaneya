@@ -1,8 +1,63 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/services/app_controller.dart';
 import '../../core/theme/anjaneya_tokens.dart';
 import '../queue/extraction_queue_service.dart';
+
+const MethodChannel _linkChannel = MethodChannel('dev.anjaneya/share');
+
+class _ApiKeyGuide {
+  const _ApiKeyGuide({
+    required this.provider,
+    required this.role,
+    required this.url,
+    required this.displayUrl,
+    required this.steps,
+  });
+
+  final String provider;
+  final String role;
+  final String url;
+  final String displayUrl;
+  final List<String> steps;
+}
+
+const _sarvamGuide = _ApiKeyGuide(
+  provider: 'Sarvam AI',
+  role: 'Primary Voice Recognition',
+  url: 'https://dashboard.sarvam.ai/',
+  displayUrl: 'dashboard.sarvam.ai',
+  steps: [
+    'Sign in at dashboard.sarvam.ai (includes free starter credits).',
+    'Open API Subscription Keys from the dashboard menu.',
+    'Create and copy your key, then paste it here.',
+  ],
+);
+
+const _groqGuide = _ApiKeyGuide(
+  provider: 'Groq Cloud',
+  role: 'Custom Meal Macros + Backup STT',
+  url: 'https://console.groq.com/keys',
+  displayUrl: 'console.groq.com/keys',
+  steps: [
+    'Sign in at console.groq.com/keys (free tier available).',
+    'Tap Create API Key, name it "Anjaneya", and copy the gsk_... key.',
+    'Paste it here — powers both custom meal parsing and backup voice.',
+  ],
+);
+
+const _geminiGuide = _ApiKeyGuide(
+  provider: 'Google Gemini',
+  role: 'Optional Meal Fallback',
+  url: 'https://aistudio.google.com/apikey',
+  displayUrl: 'aistudio.google.com/apikey',
+  steps: [
+    'Sign in with Google at aistudio.google.com/apikey.',
+    'Tap Create API Key and copy the generated key.',
+    'Paste it here as an optional fallback if Groq is busy.',
+  ],
+);
 
 /// Minimal, borderless Settings screen separated strictly by razor-thin
 /// hairlines and quiet uppercase section labels.
@@ -16,12 +71,96 @@ class SettingsScreen extends StatelessWidget {
     return '${trimmed.substring(0, 4)}••••${trimmed.substring(trimmed.length - 4)}';
   }
 
+  Future<void> _openExternalUrl(BuildContext context, String url) async {
+    try {
+      await _linkChannel.invokeMethod('openUrl', {'url': url});
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: url));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Link copied: $url')),
+        );
+      }
+    }
+  }
+
+  Future<void> _showApiKeyGuideDialog(
+    BuildContext context, {
+    required List<_ApiKeyGuide> guides,
+    required String title,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: AnjaneyaColors.surfaceElevated,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AnjaneyaRadius.lg),
+          side: const BorderSide(color: AnjaneyaColors.hairline),
+        ),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(title, style: AnjaneyaTypography.sectionTitle),
+            ),
+            IconButton(
+              tooltip: 'Close',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              icon: const Icon(
+                Icons.close,
+                size: 18,
+                color: AnjaneyaColors.textMuted,
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Keys are stored strictly on your phone. Workouts and Personal Staples always work offline without any key.',
+                style: AnjaneyaTypography.bodyMuted.copyWith(fontSize: 12),
+              ),
+              const SizedBox(height: AnjaneyaSpace.md),
+              for (var i = 0; i < guides.length; i++) ...[
+                _GuideBlock(
+                  guide: guides[i],
+                  onOpenUrl: () => _openExternalUrl(dialogCtx, guides[i].url),
+                  onCopyUrl: () async {
+                    await Clipboard.setData(
+                      ClipboardData(text: guides[i].url),
+                    );
+                    if (dialogCtx.mounted) {
+                      ScaffoldMessenger.of(dialogCtx).showSnackBar(
+                        SnackBar(
+                          content: Text('Copied ${guides[i].displayUrl}'),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                if (i < guides.length - 1) ...[
+                  const SizedBox(height: AnjaneyaSpace.md),
+                  const _Hairline(),
+                  const SizedBox(height: AnjaneyaSpace.md),
+                ],
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _editApiKeyDialog(
     BuildContext context, {
     required String title,
     required String description,
     required String hintText,
     required String currentValue,
+    required _ApiKeyGuide guide,
     required Future<void> Function(String next) onSave,
   }) async {
     final textCtrl = TextEditingController(text: currentValue);
@@ -45,6 +184,36 @@ class SettingsScreen extends StatelessWidget {
               autocorrect: false,
               style: AnjaneyaTypography.body,
               decoration: InputDecoration(hintText: hintText),
+            ),
+            const SizedBox(height: AnjaneyaSpace.sm),
+            InkWell(
+              borderRadius: BorderRadius.circular(AnjaneyaRadius.sm),
+              onTap: () => _showApiKeyGuideDialog(
+                dialogCtx,
+                guides: [guide],
+                title: '${guide.provider} Setup',
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.open_in_new_rounded,
+                      size: 13,
+                      color: AnjaneyaColors.accent,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'How to get this key (${guide.displayUrl})',
+                      style: AnjaneyaTypography.bodyMuted.copyWith(
+                        fontSize: 12,
+                        color: AnjaneyaColors.accent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -131,7 +300,7 @@ class SettingsScreen extends StatelessWidget {
                 return _ToggleRow(
                   title: 'Auto-Process After Dictation',
                   subtitle: isAuto
-                      ? 'Workouts & staples instant; meals via Gemini'
+                      ? 'Workouts & staples instant; meals via Groq/Gemini'
                       : 'Queues logs until manual sync',
                   value: isAuto,
                   onChanged: (v) => controller.queue.setMode(
@@ -144,7 +313,45 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: AnjaneyaSpace.xl),
 
             // Section 2: Voice & Meal Engines
-            const _SectionLabel('VOICE & MEAL ENGINES'),
+            Row(
+              children: [
+                const Expanded(child: _SectionLabel('VOICE & MEAL ENGINES')),
+                InkWell(
+                  key: const Key('settings_api_guide_button'),
+                  borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
+                  onTap: () => _showApiKeyGuideDialog(
+                    context,
+                    guides: const [_sarvamGuide, _groqGuide, _geminiGuide],
+                    title: 'API Key Setup Guide',
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.only(
+                      left: 8,
+                      right: 2,
+                      bottom: AnjaneyaSpace.xs,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.help_outline_rounded,
+                          size: 13,
+                          color: AnjaneyaColors.accent,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Setup guide',
+                          style: AnjaneyaTypography.microLabel.copyWith(
+                            color: AnjaneyaColors.accent,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
             _ActionRow(
               title: 'Sarvam AI Key (Primary STT)',
               subtitle: 'Saaras v4 · Primary speech recognition',
@@ -158,6 +365,7 @@ class SettingsScreen extends StatelessWidget {
                     'Stored locally on this phone only. Used as primary speech-to-text via Sarvam Saaras v4.',
                 hintText: 'Paste your Sarvam AI subscription key',
                 currentValue: controller.sarvamApiKey,
+                guide: _sarvamGuide,
                 onSave: controller.setSarvamApiKey,
               ),
             ),
@@ -175,6 +383,7 @@ class SettingsScreen extends StatelessWidget {
                     'Stored locally on this phone only. Powers non-staple meal parsing (Llama 3.3) and automatic STT fallback.',
                 hintText: 'Paste your Groq API key (gsk_...)',
                 currentValue: controller.groqApiKey,
+                guide: _groqGuide,
                 onSave: controller.setGroqApiKey,
               ),
             ),
@@ -191,6 +400,7 @@ class SettingsScreen extends StatelessWidget {
                     'Stored locally on this phone only. Optional fallback for non-staple meals if Groq is unavailable.',
                 hintText: 'Paste your Google AI Studio key',
                 currentValue: controller.cloudApiKey,
+                guide: _geminiGuide,
                 onSave: controller.setCloudApiKey,
               ),
             ),
@@ -390,6 +600,117 @@ class _ToggleRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _GuideBlock extends StatelessWidget {
+  const _GuideBlock({
+    required this.guide,
+    required this.onOpenUrl,
+    required this.onCopyUrl,
+  });
+
+  final _ApiKeyGuide guide;
+  final VoidCallback onOpenUrl;
+  final VoidCallback onCopyUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                guide.provider,
+                style: AnjaneyaTypography.body.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Text(
+              guide.role,
+              style: AnjaneyaTypography.microLabel.copyWith(
+                fontSize: 9.5,
+                color: AnjaneyaColors.accent,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        for (var i = 0; i < guide.steps.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${i + 1}. ',
+                  style: AnjaneyaTypography.bodyMuted.copyWith(
+                    fontSize: 12,
+                    color: AnjaneyaColors.accent,
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    guide.steps[i],
+                    style: AnjaneyaTypography.bodyMuted.copyWith(
+                      fontSize: 12,
+                      color: AnjaneyaColors.textSecondary,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            InkWell(
+              onTap: onOpenUrl,
+              borderRadius: BorderRadius.circular(AnjaneyaRadius.pill),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.open_in_new_rounded,
+                      size: 13,
+                      color: AnjaneyaColors.accent,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      guide.displayUrl,
+                      style: AnjaneyaTypography.bodyMuted.copyWith(
+                        fontSize: 12,
+                        color: AnjaneyaColors.accent,
+                        decoration: TextDecoration.underline,
+                        decorationColor: AnjaneyaColors.accent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Spacer(),
+            IconButton(
+              tooltip: 'Copy link',
+              visualDensity: VisualDensity.compact,
+              onPressed: onCopyUrl,
+              icon: const Icon(
+                Icons.copy_rounded,
+                size: 15,
+                color: AnjaneyaColors.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
