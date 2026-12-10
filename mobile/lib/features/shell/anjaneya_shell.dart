@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/services/app_controller.dart';
@@ -14,8 +15,50 @@ import '../staples/staples_screen.dart';
 import '../timer/rest_timer_controller.dart';
 import '../workouts/workouts_screen.dart';
 
-/// Root navigation shell with standard horizontal swipe navigation and a
-/// frosted liquid-glass floating capsule dock:
+/// Smoothly damped 1-page-per-swipe physics with soft cushion edges.
+class _FluidPageScrollPhysics extends PageScrollPhysics {
+  const _FluidPageScrollPhysics({super.parent});
+
+  @override
+  _FluidPageScrollPhysics applyTo(ScrollPhysics? ancestor) {
+    return _FluidPageScrollPhysics(
+      parent: buildParent(ancestor) ?? const BouncingScrollPhysics(),
+    );
+  }
+
+  @override
+  SpringDescription get spring => const SpringDescription(
+        mass: 1.0,
+        stiffness: 165.0,
+        damping: 24.5,
+      );
+}
+
+/// Keeps each tab alive inside [PageView] so swiping between Home, Workouts,
+/// Meals, and Staples stays 100% fluid without rebuilding streams or WebViews.
+class _KeepAliveTab extends StatefulWidget {
+  const _KeepAliveTab({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAliveTab> createState() => _KeepAliveTabState();
+}
+
+class _KeepAliveTabState extends State<_KeepAliveTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
+/// Root navigation shell with fluid depth-dissolve horizontal swipe navigation
+/// and a frosted liquid-glass floating capsule dock:
 /// `Home` · `Workouts` · centered burnished-gold `LOG` Mic puck · `Meals` · `Staples`.
 class AnjaneyaShell extends StatefulWidget {
   const AnjaneyaShell({super.key});
@@ -49,14 +92,49 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
     if (current == index) return;
 
     _isAnimatingTab = true;
+    unawaited(HapticFeedback.selectionClick());
     unawaited(
       pc
           .animateToPage(
             index,
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
+            duration: const Duration(milliseconds: 340),
+            curve: Curves.easeOutQuart,
           )
           .whenComplete(() => _isAnimatingTab = false),
+    );
+  }
+
+  Widget _buildFluidPage(int index, Widget child) {
+    final pc = _pageController;
+    if (pc == null) return _KeepAliveTab(child: child);
+    return _KeepAliveTab(
+      child: AnimatedBuilder(
+        animation: pc,
+        child: child,
+        builder: (context, pageChild) {
+          final currentPage = pc.hasClients
+              ? (pc.page ?? pc.initialPage.toDouble())
+              : pc.initialPage.toDouble();
+          final delta = (index - currentPage).clamp(-1.0, 1.0);
+          final absDelta = delta.abs();
+          final eased = Curves.easeOut.transform(absDelta);
+          final scale = 1.0 - (eased * 0.045);
+          final opacity = (1.0 - (eased * 0.42)).clamp(0.58, 1.0);
+          final parallaxX = -delta * 16.0;
+
+          return Opacity(
+            opacity: opacity,
+            child: Transform.translate(
+              offset: Offset(parallaxX, 0),
+              child: Transform.scale(
+                scale: scale,
+                alignment: Alignment.center,
+                child: pageChild,
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -124,25 +202,37 @@ class _AnjaneyaShellState extends State<AnjaneyaShell> {
               children: [
                 PageView(
                   controller: _pageController,
-                  physics: const PageScrollPhysics(),
+                  physics: const _FluidPageScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
                   onPageChanged: (index) {
                     if (!_isAnimatingTab) {
+                      unawaited(HapticFeedback.selectionClick());
                       controller.setActiveTab(index);
                     }
                   },
                   children: [
-                    HomeScreen(
-                      onOpenSettings: () => _openSettings(context),
-                      onOpenLogAndRest: () => _openLogAndRest(context),
-                      onOpenWorkouts: () => _selectTab(controller, 1),
+                    _buildFluidPage(
+                      0,
+                      HomeScreen(
+                        onOpenSettings: () => _openSettings(context),
+                        onOpenLogAndRest: () => _openLogAndRest(context),
+                        onOpenWorkouts: () => _selectTab(controller, 1),
+                      ),
                     ),
-                    WorkoutsScreen(
-                      onOpenLogAndRest: () => _openLogAndRest(context),
+                    _buildFluidPage(
+                      1,
+                      WorkoutsScreen(
+                        onOpenLogAndRest: () => _openLogAndRest(context),
+                      ),
                     ),
-                    MealsScreen(
-                      onOpenLogAndRest: () => _openLogAndRest(context),
+                    _buildFluidPage(
+                      2,
+                      MealsScreen(
+                        onOpenLogAndRest: () => _openLogAndRest(context),
+                      ),
                     ),
-                    const StaplesScreen(),
+                    _buildFluidPage(3, const StaplesScreen()),
                   ],
                 ),
                 if (timer.isRunning || timer.isAlarmRinging)
